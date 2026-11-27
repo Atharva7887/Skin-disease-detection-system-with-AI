@@ -31,7 +31,7 @@ photo on a laptop GPU.
 | Out-of-scope photos | Any image got a prediction | kNN scope gate on the three models' features refuses screenshots, noise and flat images before classifying |
 | Speed | 409 ms model time per photo (GPU) | 81 ms: the 8 views of each model run as one batch, with identical outputs |
 | Web UI | Generic template | Rebuilt UI: home, photo check with a progress bar, guided check, accuracy page and a [build explainer](webapp/templates/build.html) page |
-| Deployment | – | Docker image, plus a ready-to-push Hugging Face Space ([`deploy/hf-space`](deploy/hf-space)) |
+| Deployment | – | Docker image, plus Google Cloud Run deployment ([`deploy/cloudrun`](deploy/cloudrun)) |
 
 ## Setup
 
@@ -94,14 +94,23 @@ Set `ANTHROPIC_API_KEY` (model via `EXPLAIN_MODEL`, default `claude-sonnet-5-5`)
 Without a key both are off and nothing is sent anywhere. The image is never sent to an LLM, only
 class names and probabilities, and the prompts forbid diagnosing or reassuring.
 
-### Deploy (Hugging Face Space, free CPU)
+### Deploy (Google Cloud Run, CPU)
 
 No database and no GPU are needed: sessions and photos live in process memory, and the models run on
-CPU (about 7 s per photo, see [Speed](#speed)). `scripts/build_hf_space.ps1` assembles `dist/hf-space`
-(app code, the three `best.pt` checkpoints and the scope-gate file, about 316 MB, binaries tracked with
-Git LFS) with the Space's [Dockerfile](deploy/hf-space/Dockerfile) and [README](deploy/hf-space/README.md).
-Create a Docker Space on Hugging Face, then push that folder to it. The chat box needs an
-`ANTHROPIC_API_KEY` Space secret; everything else works without one.
+CPU (about 7 s per photo, see [Speed](#speed)). `scripts/build_deploy.ps1` assembles `dist/cloudrun`
+(app code, the three `best.pt` checkpoints and the scope-gate file, about 316 MB) with the
+[Cloud Run Dockerfile](deploy/cloudrun/Dockerfile); Cloud Build builds it from source:
+
+```sh
+gcloud run deploy skin-screening --source dist/cloudrun --region us-central1 \
+  --memory 4Gi --cpu 2 --max-instances 1 --concurrency 4 --cpu-boost --timeout 120 --allow-unauthenticated
+```
+
+`--max-instances 1` is required: a second instance would not see the first one's guided-check sessions.
+It scales to zero when idle, so the first visit after a quiet spell waits while the models load. The chat
+box needs an `ANTHROPIC_API_KEY` environment variable; everything else works without one.
+`scripts/build_deploy.ps1 -Target hf` builds a Hugging Face Docker Space instead ([deploy/hf-space](deploy/hf-space);
+Docker Spaces need a paid plan).
 
 ## Results
 
@@ -275,9 +284,9 @@ python -m pytest -q
 
 ```
 skinlesion/   config, data, model, metadata, evaluate, predict (ensemble), triage (LangGraph), llm (LangChain)
-scripts/      downloader, training queues, calibration, model card, benchmark, build_hf_space.ps1
+scripts/      downloader, training queues, calibration, model card, benchmark, build_deploy.ps1
 webapp/       Flask app, templates, static UI (design-system kit in static/assets)
-deploy/       Hugging Face Space Dockerfile and README
+deploy/       Cloud Run and Hugging Face Space Dockerfiles
 results/      training-experiment metrics and speed benchmarks
 train.py      training CLI (resumable)
 eval_external.py   evaluate a checkpoint on the held-out split or an independent set
