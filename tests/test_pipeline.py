@@ -383,3 +383,53 @@ def test_soft_target_ce_matches_ce_for_one_hot_targets():
     one_hot = torch.nn.functional.one_hot(target, 7).float()
     ce = torch.nn.functional.cross_entropy(logits, target, weight=w)
     assert torch.allclose(WeightedSoftTargetCE(w)(logits, one_hot), ce, atol=1e-5)
+
+
+
+# ---------- patient metadata fusion ----------
+from skinlesion import metadata as md
+from skinlesion.model import MetaFusion, build_fusion_model, penultimate_features
+
+
+def test_metadata_encoding_maps_both_vocabularies():
+    assert md.site_group("posterior torso") == md.site_group("back") == "trunk"
+    assert md.site_group("head/neck") == md.site_group("scalp") == "head_neck"
+    assert md.site_group(None) == md.site_group(float("nan")) == md.site_group("mars") == "unknown"
+    v = md.encode(age=45, sex="female", site="palms/soles")
+    assert v.shape == (md.META_DIM,) and abs(v[0] - 0.45) < 1e-6 and v[1] == 0
+    assert md.encode()[1] == 1 and np.allclose(md.encode(), md.UNKNOWN)
+
+
+def test_fusion_model_works_with_and_without_metadata(tmp_path):
+    m = build_fusion_model("mobilenet_v3_large", pretrained=False).eval()
+    x = torch.rand(2, 3, 64, 64)
+    meta = torch.from_numpy(np.stack([md.encode(70, "male", "back"), md.encode(20, "female", "face")]))
+    with torch.no_grad():
+        a, b = m(x, meta), m(x)
+    assert a.shape == b.shape == (2, 7) and not torch.allclose(a, b)
+    assert torch.allclose(b, m(x, md.unknown_batch(2)), atol=1e-6)        # None == all unknown
+    assert penultimate_features(m, x).shape[0] == 2
+    save_checkpoint(tmp_path / "f.pt", m, "mobilenet_v3_large", 64, {})
+    loaded, ck = load_checkpoint(tmp_path / "f.pt")
+    assert isinstance(loaded, MetaFusion) and ck["meta_dim"] == md.META_DIM
+    with torch.no_grad():
+        assert torch.allclose(loaded(x, meta), a, atol=1e-5)
+
+
+def test_dataset_meta_dropout_hides_metadata(tmp_path):
+    from skinlesion.data import LesionDataset, build_transforms
+    p = tmp_path / "i.jpg"; noisy_image(64).save(p)
+    df = pd.DataFrame({"path": [str(p)] * 4, "label": [0, 1, 2, 3], "age": [30, 40, 50, 60], "sex": ["male"] * 4,
+                       "localization": ["back"] * 4})
+    tf = build_transforms(False, 64)
+    x, m, y = LesionDataset(df, tf, metadata=True)[1]
+    assert m[1] == 0 and y == 1
+    _, m_hidden, _ = LesionDataset(df, tf, metadata=True, meta_dropout=1.0)[1]
+    assert np.allclose(m_hidden.numpy(), md.UNKNOWN)
+    assert len(LesionDataset(df, tf)[0]) == 2
+
+
+def test_gradcam_works_on_a_fusion_model():
+    m = build_fusion_model("mobilenet_v3_large", pretrained=False)
+    cam = grad_cam(m, "mobilenet_v3_large", torch.rand(1, 3, 96, 96), class_idx=4)
+    assert cam.shape == (96, 96) and np.isfinite(cam).all()

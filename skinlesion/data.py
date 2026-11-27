@@ -64,7 +64,9 @@ def load_isic2019(data_dir: str | Path, exclude_ids: set[str]) -> pd.DataFrame:
     gt["dx"] = gt["dx"].map(ISIC2019_MAP)
     gt = gt.rename(columns={"image": "image_id"})
     gt = gt[~gt["image_id"].isin(exclude_ids)]
-    gt = gt.merge(meta[["image", "lesion_id"]].rename(columns={"image": "image_id"}), on="image_id", how="left")
+    keep = [c for c in ("image", "lesion_id", "age_approx", "anatom_site_general", "sex") if c in meta]
+    gt = gt.merge(meta[keep].rename(columns={"image": "image_id", "age_approx": "age", "anatom_site_general": "site"}),
+                  on="image_id", how="left")
     gt["lesion_id"] = gt["lesion_id"].fillna(gt["image_id"])
 
     index = {p.stem: p for p in data_dir.rglob("*.jpg")}
@@ -74,7 +76,8 @@ def load_isic2019(data_dir: str | Path, exclude_ids: set[str]) -> pd.DataFrame:
         print(f"Warning: dropping {n_missing} ISIC 2019 rows with no image file.")
         gt = gt.dropna(subset=["path"])
     gt["label"] = gt["dx"].map({c: i for i, c in enumerate(CLASS_CODES)}).astype(int)
-    return gt[["lesion_id", "image_id", "dx", "label", "path"]].reset_index(drop=True)
+    cols = ["lesion_id", "image_id", "dx", "label", "path"] + [c for c in ("age", "sex", "site") if c in gt]
+    return gt[cols].reset_index(drop=True)
 
 
 def split_by_lesion(df: pd.DataFrame, seed: int = 42) -> dict[str, pd.DataFrame]:
@@ -139,10 +142,21 @@ def eval_transform_for(ckpt: dict) -> v2.Compose:
 
 
 class LesionDataset(Dataset):
-    def __init__(self, df: pd.DataFrame, transform: v2.Compose):
+    """(image, label), or (image, metadata, label) when ``metadata`` is True.
+
+    ``meta_dropout``: probability of replacing a sample's metadata with "all unknown" (training only), so a fusion
+    model still works when nothing is known about the patient.
+    """
+
+    def __init__(self, df: pd.DataFrame, transform: v2.Compose, metadata: bool = False, meta_dropout: float = 0.0):
         self.paths = df["path"].tolist()
         self.labels = df["label"].to_numpy()
         self.transform = transform
+        self.meta = None
+        self.meta_dropout = meta_dropout
+        if metadata:
+            from .metadata import encode_frame
+            self.meta = encode_frame(df)
 
     def __len__(self) -> int:
         return len(self.paths)
@@ -150,4 +164,8 @@ class LesionDataset(Dataset):
     def __getitem__(self, i: int):
         with Image.open(self.paths[i]) as img:
             img = img.convert("RGB")
-        return self.transform(img), int(self.labels[i])
+        if self.meta is None:
+            return self.transform(img), int(self.labels[i])
+        from .metadata import UNKNOWN
+        m = UNKNOWN if self.meta_dropout and np.random.rand() < self.meta_dropout else self.meta[i]
+        return self.transform(img), torch.from_numpy(np.array(m, dtype=np.float32)), int(self.labels[i])

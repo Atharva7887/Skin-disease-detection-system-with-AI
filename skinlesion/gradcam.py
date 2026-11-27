@@ -20,6 +20,8 @@ from .model import TIMM_PREFIX
 
 def target_layer(model: nn.Module, arch: str) -> nn.Module:
     """Last module whose output is a (B, C, H, W) feature map."""
+    if hasattr(model, "backbone") and hasattr(model, "meta"):   # MetaFusion
+        model = model.backbone
     if arch.startswith(TIMM_PREFIX):
         for attr in ("stages", "blocks"):  # ConvNeXt, MaxViT -> stages; timm EfficientNet -> blocks
             if hasattr(model, attr):

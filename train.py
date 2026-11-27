@@ -21,7 +21,7 @@ from skinlesion.data import (LesionDataset, build_transforms, class_weights,
                              load_isic2019, load_metadata, split_by_lesion)
 from skinlesion.evaluate import compute_metrics, predict_loader
 from skinlesion.losses import FocalLoss, WeightedSoftTargetCE
-from skinlesion.model import (build_model, normalization_for, save_checkpoint,
+from skinlesion.model import (build_fusion_model, build_model, normalization_for, save_checkpoint,
                               set_backbone_trainable)
 
 
@@ -51,6 +51,9 @@ def parse_args():
     ap.add_argument("--ema", action="store_true", help="Keep an exponential moving average of the weights; "
                                                        "evaluate and save the EMA weights")
     ap.add_argument("--ema-decay", type=float, default=0.999)
+    ap.add_argument("--metadata", action="store_true", help="Also feed age, sex and body site (MetaFusion model)")
+    ap.add_argument("--meta-dropout", type=float, default=0.3,
+                    help="Training only: chance of hiding a sample's metadata so the model also works without it")
     return ap.parse_args()
 
 
@@ -59,12 +62,17 @@ def run_epoch(model, loader, criterion, device, optimizer=None, scaler=None, mix
     model.train(training)
     total, n = 0.0, 0
     with torch.set_grad_enabled(training):
-        for x, y in loader:
+        for batch in loader:
+            if len(batch) == 3:
+                x, m, y = batch
+                m = m.to(device, non_blocking=True)
+            else:
+                (x, y), m = batch, None
             x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
             if training and mixup_fn is not None:
-                x, y = mixup_fn(x, y)          # y becomes a soft target (B, classes)
+                x, y = mixup_fn(x, y)          # y becomes a soft target (B, classes); metadata stays per sample
             with torch.autocast(device_type=device.type, enabled=device.type == "cuda"):
-                loss = criterion(model(x), y)
+                loss = criterion(model(x) if m is None else model(x, m), y)
             if training:
                 optimizer.zero_grad(set_to_none=True)
                 scaler.scale(loss).backward()
@@ -101,18 +109,21 @@ def main():
     assert not set(splits["train"]["lesion_id"]) & set(splits["test"]["lesion_id"]), "lesion leakage"
     assert not set(splits["train"]["image_id"]) & (set(splits["val"]["image_id"]) | set(splits["test"]["image_id"])), "image leakage"
 
-    model = build_model(args.model, pretrained=True).to(device)
-    mean, std = normalization_for(model, args.model)
+    model = (build_fusion_model(args.model, pretrained=True) if args.metadata
+             else build_model(args.model, pretrained=True)).to(device)
+    mean, std = normalization_for(model.backbone if args.metadata else model, args.model)
     print(f"normalisation: mean={mean} std={std}")
 
     # Every worker process holds ~2 GB of committed memory on Windows (torch is imported in each).
     # Only the train loader gets many persistent workers; val/test use a couple, and the test
     # loader (used once, at the end) is not persistent. Keeping 3 x N persistent workers exhausted
     # system memory and hung a training run.
-    def make_loader(name, part):
+    def make_loader(name, part, meta_dropout=None):
         n = args.workers if name == "train" else min(args.workers, 2)
+        drop = meta_dropout if meta_dropout is not None else (args.meta_dropout if name == "train" else 0.0)
         return DataLoader(
-            LesionDataset(part, build_transforms(name == "train", args.img_size, mean, std)),
+            LesionDataset(part, build_transforms(name == "train", args.img_size, mean, std),
+                          metadata=args.metadata, meta_dropout=drop),
             batch_size=args.batch_size, shuffle=name == "train", num_workers=n,
             drop_last=name == "train" and args.mixup > 0,
             pin_memory=device.type == "cuda", persistent_workers=n > 0 and name != "test",
@@ -206,8 +217,17 @@ def main():
     eval_model.load_state_dict(best["state_dict"])
     probs, targets = predict_loader(eval_model, loaders["test"], device)
     test = compute_metrics(probs, targets)
-    save_checkpoint(ckpt_path, eval_model, args.model, args.img_size, {"val": best["metrics"]["val"], "test": test}, mean, std)
-    (out_dir / "metrics.json").write_text(json.dumps({"classes": CLASS_CODES, "args": vars(args), "test": test}, indent=2))
+    extra = {}
+    if args.metadata:   # the app's quick analyser has no metadata: measure that case too
+        p0, t0 = predict_loader(eval_model, make_loader("test", splits["test"], meta_dropout=1.0), device)
+        extra["test_without_metadata"] = compute_metrics(p0, t0)
+        m0 = extra["test_without_metadata"]
+        print(f"TEST without metadata: acc {m0['accuracy']:.3f}  macro-F1 {m0['macro_f1']:.3f}  "
+              f"melanoma-recall {m0['melanoma_recall']:.3f}")
+    save_checkpoint(ckpt_path, eval_model, args.model, args.img_size,
+                    {"val": best["metrics"]["val"], "test": test, **extra}, mean, std)
+    (out_dir / "metrics.json").write_text(json.dumps({"classes": CLASS_CODES, "args": vars(args), "test": test, **extra},
+                                                     indent=2))
     print(f"\nTEST  acc {test['accuracy']:.3f}  balanced-acc {test['balanced_accuracy']:.3f}  "
           f"macro-F1 {test['macro_f1']:.3f}  melanoma-recall {test['melanoma_recall']:.3f}")
     print(f"Saved {ckpt_path} and {out_dir / 'metrics.json'}")

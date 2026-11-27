@@ -13,8 +13,13 @@ from .config import CLASS_CODES
 def predict_loader(model, loader, device):
     model.eval()
     probs, targets = [], []
-    for x, y in loader:
-        logits = model(x.to(device, non_blocking=True))
+    for batch in loader:
+        if len(batch) == 3:
+            x, m, y = batch
+            logits = model(x.to(device, non_blocking=True), m.to(device, non_blocking=True))
+        else:
+            x, y = batch
+            logits = model(x.to(device, non_blocking=True))
         probs.append(torch.softmax(logits.float(), dim=1).cpu())
         targets.append(y)
     return torch.cat(probs).numpy(), torch.cat(targets).numpy()

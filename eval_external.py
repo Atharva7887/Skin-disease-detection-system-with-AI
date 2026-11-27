@@ -23,6 +23,8 @@ def main():
                     help="One or more checkpoints; several are ensembled by averaging probabilities")
     ap.add_argument("--data-dir", required=True)
     ap.add_argument("--csv", default="HAM10000_metadata.csv")
+    ap.add_argument("--use-metadata", action="store_true",
+                    help="Feed the CSV's age/sex/site to fusion models (default: metadata unknown, as in the app)")
     ap.add_argument("--holdout", action="store_true",
                     help="Evaluate on the lesion-level test split of --data-dir (seed 42, as in train.py)")
     ap.add_argument("--out", help="Optional path to write metrics JSON")
@@ -37,7 +39,7 @@ def main():
     all_probs = []
     for path in args.checkpoint:
         model, ckpt = load_checkpoint(path, device)
-        loader = DataLoader(LesionDataset(df, eval_transform_for(ckpt)),
+        loader = DataLoader(LesionDataset(df, eval_transform_for(ckpt), metadata=args.use_metadata and bool(ckpt.get("meta_dim"))),
                             batch_size=args.batch_size, num_workers=args.workers)
         probs, targets = predict_loader(model, loader, device)
         all_probs.append(probs)
