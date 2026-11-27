@@ -2,6 +2,8 @@
 
 ![Home Page Screenshot](screenshots/ss1.png)
 
+**Demo video:** [Skin Disease Detection.mp4](<Skin Disease Detection.mp4>) (14 MB)
+
 A skin-lesion classifier for the seven diagnostic categories of the
 [HAM10000](https://doi.org/10.7910/DVN/DBW86T) dataset, with a Flask web UI/API and a
 [LangGraph](https://langchain-ai.github.io/langgraph/) triage pipeline.
