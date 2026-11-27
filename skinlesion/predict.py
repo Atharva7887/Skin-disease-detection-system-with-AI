@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import torch
@@ -18,7 +19,8 @@ from PIL import Image
 from .config import CLASS_NAMES
 from .data import eval_transform_for
 from .gradcam import grad_cam, overlay, to_data_url
-from .model import load_checkpoint
+from .model import load_checkpoint, penultimate_features
+from .ood import ScopeGate
 
 
 def _as_paths(checkpoint) -> list[str]:
@@ -33,9 +35,17 @@ def dihedral_views(x: torch.Tensor) -> list[torch.Tensor]:
 
 
 @torch.no_grad()
-def model_probs(model, x: torch.Tensor, tta: bool = False) -> torch.Tensor:
+def model_probs(model, x: torch.Tensor, tta: bool = False, amp: bool = False) -> torch.Tensor:
+    """Softmax probabilities for a (B,3,H,W) batch, averaged over the 8 dihedral views when ``tta``.
+
+    All views go through the network as ONE batch (one forward pass instead of eight batch-of-one passes).
+    ``amp`` runs the forward pass in float16 on CUDA; it changes the numbers very slightly, so it is off unless
+    its effect on predictions has been measured (scripts/benchmark_inference.py)."""
     views = dihedral_views(x) if tta else [x]
-    return torch.stack([torch.softmax(model(v).float(), dim=1) for v in views]).mean(0)
+    batch = torch.cat(views)
+    with torch.autocast(device_type=batch.device.type, dtype=torch.float16, enabled=amp and batch.device.type == "cuda"):
+        logits = model(batch)
+    return torch.softmax(logits.float(), dim=1).view(len(views), x.shape[0], -1).mean(0)
 
 
 def apply_temperature(probs: torch.Tensor, temperature: float) -> torch.Tensor:
@@ -47,12 +57,19 @@ def apply_temperature(probs: torch.Tensor, temperature: float) -> torch.Tensor:
 
 class Predictor:
     def __init__(self, checkpoint, device: str | None = None, cam_member: int = 0,
-                 tta: bool = False, temperature: float = 1.0):
+                 tta: bool = False, temperature: float = 1.0, scope_gate: str | Path | None = None,
+                 amp: bool = False):
         self.device = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
+        # All model work runs on ONE long-lived thread. CUDA libraries (cuBLAS/cuDNN) set up per-thread state on
+        # first use, and thread-per-request servers (e.g. Flask's dev server) would pay that on every request:
+        # measured 2.6 s per prediction on a fresh thread vs 0.2 s on a reused one. One thread also serialises
+        # access to the GPU.
+        self._worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="inference")
         self.members = []
         self.archs: list[str] = []
         self.cam_member = cam_member  # which ensemble member draws the Grad-CAM heatmap
         self.tta = tta
+        self.amp = amp
         self.temperature = temperature
         for path in _as_paths(checkpoint):
             model, ckpt = load_checkpoint(path, self.device)
@@ -63,12 +80,37 @@ class Predictor:
         self.classes: list[str] = self.members[0][2]
         if any(m[2] != self.classes for m in self.members):
             raise ValueError("Checkpoints were trained with different class lists")
+        # Out-of-scope gate: used only if it was fitted for exactly these checkpoints (same rule as calibration).
+        self.scope_gate = None
+        if scope_gate is not None and Path(scope_gate).is_file():
+            gate = ScopeGate.load(scope_gate)
+            if sorted(gate.members) == sorted(_as_paths(checkpoint)):
+                self.scope_gate = gate
+
+    def check_scope(self, image: Image.Image) -> dict | None:
+        """Is this image like the ones the models were trained on? ``None`` when no gate is loaded."""
+        return self._worker.submit(self._check_scope, image).result()
 
     @torch.no_grad()
+    def _check_scope(self, image: Image.Image) -> dict | None:
+        """Is this image like the ones the models were trained on? ``None`` when no gate is loaded."""
+        if self.scope_gate is None:
+            return None
+        image = image.convert("RGB")
+        feats = []
+        for model, tf, _ in self.members:
+            x = tf(image).unsqueeze(0).to(self.device)
+            feats.append(penultimate_features(model, x).float().cpu().numpy())
+        return self.scope_gate.decide(feats)
+
     def predict(self, image: Image.Image, top_k: int = 3) -> list[dict]:
+        return self._worker.submit(self._predict, image, top_k).result()
+
+    @torch.no_grad()
+    def _predict(self, image: Image.Image, top_k: int = 3) -> list[dict]:
         image = image.convert("RGB")
         raw = torch.stack([
-            model_probs(model, tf(image).unsqueeze(0).to(self.device), self.tta)[0].cpu()
+            model_probs(model, tf(image).unsqueeze(0).to(self.device), self.tta, self.amp)[0].cpu()
             for model, tf, _ in self.members
         ]).mean(0)
         shown = apply_temperature(raw, self.temperature)
@@ -84,6 +126,9 @@ class Predictor:
         ]
 
     def heatmap(self, image: Image.Image, class_code: str) -> str:
+        return self._worker.submit(self._heatmap, image, class_code).result()
+
+    def _heatmap(self, image: Image.Image, class_code: str) -> str:
         """Grad-CAM overlay for ``class_code`` as a JPEG data URL.
 
         Drawn from ONE member (``cam_member``, default: the first checkpoint), not averaged:

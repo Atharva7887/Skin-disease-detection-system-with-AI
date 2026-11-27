@@ -1,4 +1,8 @@
-"""Patient-education text shown next to a prediction (general information, not advice)."""
+"""Patient-education text shown next to a prediction (general information, not advice).
+
+Describes the lesion TYPE, never the user's lesion. No reassuring words ("harmless", "benign",
+"non-cancerous"): the type shown is only the model's closest match and can be wrong, e.g. a
+melanoma shown as "Melanocytic Nevi". Enforced by tests/test_assistant.py."""
 
 CLASS_INFO = {
     "akiec": {
@@ -16,14 +20,13 @@ CLASS_INFO = {
     "bkl": {
         "title": "Benign Keratosis-like Lesions",
         "summary": "This group includes seborrheic keratoses, solar lentigines and lichen-planus-like "
-                   "keratoses. They are non-cancerous, often waxy or 'stuck-on' looking growths, though "
-                   "they can resemble melanoma and are sometimes biopsied to be sure.",
+                   "keratoses: often waxy or 'stuck-on' looking growths. They can look like melanoma, which "
+                   "is why doctors sometimes take a biopsy to be sure.",
     },
     "df": {
         "title": "Dermatofibroma",
-        "summary": "A dermatofibroma is a common, harmless firm nodule in the skin, often on the legs, "
-                   "that dimples when pinched. It usually needs no treatment unless it is symptomatic "
-                   "or its appearance changes.",
+        "summary": "A dermatofibroma is a common firm nodule in the skin, often on the legs, that dimples "
+                   "when pinched. A nodule that changes, grows or causes symptoms should be checked.",
     },
     "mel": {
         "title": "Melanoma",
@@ -33,14 +36,13 @@ CLASS_INFO = {
     },
     "nv": {
         "title": "Melanocytic Nevi",
-        "summary": "Melanocytic nevi are common moles. Most are harmless, but it is worth watching for "
-                   "changes in size, shape, colour or symptoms such as itching or bleeding.",
+        "summary": "Melanocytic nevi are moles. Watch for changes in size, shape or colour and for itching "
+                   "or bleeding, and have any new or changing mole checked.",
     },
     "vasc": {
         "title": "Vascular Lesions",
         "summary": "Vascular lesions such as cherry angiomas, angiokeratomas and pyogenic granulomas are "
-                   "growths made of blood vessels. They are usually benign, though bleeding or rapidly "
-                   "growing lesions should be checked.",
+                   "growths made of blood vessels. A lesion that bleeds or grows quickly should be checked.",
     },
 }
 

@@ -29,3 +29,10 @@ PERFORMANCE_NOTE = (
     "In testing on 1,511 dermoscopy images, this tool did not flag about 10% of melanomas, and flagged "
     "about 14% of ordinary moles. A result that is not flagged is not a reassurance."
 )
+
+# Shown when the out-of-scope gate refuses an image (skinlesion/ood.py). Never reassuring.
+OUT_OF_SCOPE_MESSAGE = (
+    "This photo doesn't look like the close-up skin-spot photos this tool was built for, so it can't give a "
+    "result. Try a sharp, close, well-lit photo of the spot. This is not reassurance: if a spot worries you, "
+    "see a clinician."
+)

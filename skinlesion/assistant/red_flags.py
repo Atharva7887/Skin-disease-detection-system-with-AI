@@ -25,7 +25,9 @@ RED_FLAG_RULES: list[tuple[str, Callable[[PatientIntake], bool]]] = [
         lambda i: i.symptoms is not None and "bleeding" in i.symptoms,
     ),
     (
-        "A sore not healed in 4+ weeks",
+        # Label states what is actually checked. Behaviour unchanged pending clinician review
+        # (docs/CLINICAL_REVIEW.md, R3): it also fires when evolution is unknown or skipped.
+        "Present for 4+ weeks and not reported as stable",
         lambda i: (
             i.duration_weeks is not None
             and i.duration_weeks >= 4
@@ -53,6 +55,7 @@ RED_FLAG_RULES: list[tuple[str, Callable[[PatientIntake], bool]]] = [
         ),
     ),
     (
+        # NOTE: currently never fires: no intake question collects visual_descriptors (CLINICAL_REVIEW.md, R7).
         "Multiple colours or irregular border described",
         lambda i: bool(
             i.visual_descriptors

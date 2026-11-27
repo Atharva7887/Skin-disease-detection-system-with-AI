@@ -19,8 +19,8 @@ from langgraph.types import Command
 from skinlesion.assistant.graph import build_assistant_graph
 from skinlesion.assistant.prompts import CONSENT_CHIPS, CONSENT_MESSAGE
 from skinlesion.assistant.render import render_report_html, render_report_markdown
-from skinlesion.assistant.sessions import SessionManager, start_sweeper
-from skinlesion.config import DISCLAIMER, PERFORMANCE_NOTE
+from skinlesion.assistant.sessions import SessionManager
+from skinlesion.config import DISCLAIMER, OUT_OF_SCOPE_MESSAGE, PERFORMANCE_NOTE
 from skinlesion.info import CLASS_INFO, PRECAUTIONS
 from skinlesion.llm import build_chat_graph, get_llm, known_codes, make_explainer
 from skinlesion.triage import build_graph, run_triage
@@ -65,7 +65,7 @@ CHAT_LIMIT, CHAT_WINDOW = 10, 60  # requests per client per window (seconds)
 
 
 def create_app(predict=None, model_path: str | None = None, llm=None,
-               explainer=None, chat_graph=None, heatmap_fn=None,
+               explainer=None, chat_graph=None, heatmap_fn=None, scope_fn=None,
                assistant_graph=None, session_manager=None) -> Flask:
     """``predict`` (callable(image, top_k) -> list[dict]), ``explainer`` and ``chat_graph``
     are injectable for tests. Without them the LLM features use ANTHROPIC_API_KEY if set."""
@@ -82,9 +82,13 @@ def create_app(predict=None, model_path: str | None = None, llm=None,
             from skinlesion.predict import Predictor
             cal = load_calibration(paths)
             use_tta = os.getenv("TTA", "1") == "1"  # 8-view averaging, ~8x compute; the documented numbers assume it
-            predictor = Predictor(path, tta=use_tta, temperature=cal["temperature"] if cal else 1.0)
+            predictor = Predictor(path, tta=use_tta, temperature=cal["temperature"] if cal else 1.0,
+                                  scope_gate=os.getenv("OOD_GATE", "models/ood_knn.npz"))
             app.logger.info("loaded %d model(s); TTA=%s; temperature=%s", len(paths), use_tta, predictor.temperature)
             predict, heatmap_fn = predictor.predict, predictor.heatmap
+            if predictor.scope_gate is not None:
+                scope_fn = predictor.check_scope
+            app.logger.info("out-of-scope gate: %s", "on" if scope_fn else "off (no matching models/ood_knn.npz)")
         else:
             load_error = f"Model file not found at '{path}'. Train one with train.py or set MODEL_PATH."
     card = load_card()
@@ -98,6 +102,7 @@ def create_app(predict=None, model_path: str | None = None, llm=None,
             assistant_graph = build_assistant_graph(
                 predict_fn=predict,
                 heatmap_fn=heatmap_fn,
+                scope_fn=scope_fn,
                 performance_note=note,
             )
     def _wipe_session_data(sid: str) -> None:
@@ -159,6 +164,10 @@ def create_app(predict=None, model_path: str | None = None, llm=None,
         except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
             return jsonify(error="File is not a valid image."), 400
 
+        if scope_fn is not None:
+            verdict = scope_fn(img.convert("RGB"))
+            if verdict and verdict.get("out_of_scope"):
+                return jsonify(error=OUT_OF_SCOPE_MESSAGE, reason="out_of_scope", disclaimer=DISCLAIMER), 422
         result = run_triage(graph, img.convert("RGB"))
         if not result.get("quality_ok", False):
             return jsonify(error=result.get("quality_message", "Unusable image."),
@@ -346,6 +355,4 @@ def create_app(predict=None, model_path: str | None = None, llm=None,
 
 
 if __name__ == "__main__":
-    _app = create_app()
-    start_sweeper(_app.extensions["session_manager"])  # delete expired sessions on a timer, not only on requests
-    _app.run(host="127.0.0.1", port=5000, debug=False)
+    create_app().run(host="127.0.0.1", port=5000, debug=False)  # the session manager starts its own expiry timer

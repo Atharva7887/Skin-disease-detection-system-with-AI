@@ -360,3 +360,26 @@ def test_technical_page_states_that_high_confidence_is_not_safety(client):
     html = client.get("/technical").get_data(as_text=True)
     assert "A high percentage is not safety" in html
     assert str(card["ensemble"]["confident_nevus"]["n_melanoma"]) in html
+
+
+
+# ---------- training losses ----------
+from skinlesion.losses import FocalLoss, WeightedSoftTargetCE
+
+
+def test_focal_loss_with_gamma_zero_is_weighted_cross_entropy():
+    torch.manual_seed(0)
+    logits, target = torch.randn(16, 7), torch.randint(0, 7, (16,))
+    w = torch.rand(7) + 0.5
+    ce = torch.nn.functional.cross_entropy(logits, target, weight=w)
+    assert torch.allclose(FocalLoss(0.0, w)(logits, target), ce, atol=1e-5)
+    assert FocalLoss(2.0, w)(logits, target) < FocalLoss(0.0, w)(logits, target)  # easy examples down-weighted
+
+
+def test_soft_target_ce_matches_ce_for_one_hot_targets():
+    torch.manual_seed(1)
+    logits, target = torch.randn(16, 7), torch.randint(0, 7, (16,))
+    w = torch.rand(7) + 0.5
+    one_hot = torch.nn.functional.one_hot(target, 7).float()
+    ce = torch.nn.functional.cross_entropy(logits, target, weight=w)
+    assert torch.allclose(WeightedSoftTargetCE(w)(logits, one_hot), ce, atol=1e-5)

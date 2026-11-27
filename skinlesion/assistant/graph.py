@@ -21,6 +21,7 @@ from .nodes import (
     consent_node,
     fusion_node,
     image_gate_node,
+    make_image_gate_node,
     intake_node,
     make_report_node,
     make_vision_node,
@@ -58,6 +59,7 @@ def _route_after_image_gate(state: AssistantState) -> str:
 def build_assistant_graph(
     predict_fn: Callable[[Image.Image, int], list[dict]],
     heatmap_fn: Optional[Callable[[Image.Image, str], str]] = None,
+    scope_fn: Optional[Callable[[Image.Image], Optional[dict]]] = None,
     performance_note: str = "",
     report_summary_fn: Optional[Callable[[dict], Optional[str]]] = None,
     checkpointer: Any = None,
@@ -83,7 +85,7 @@ def build_assistant_graph(
     g.add_node("consent", consent_node)
     g.add_node("intake", intake_node)
     g.add_node("red_flag_check", red_flag_check_node)
-    g.add_node("image_gate", image_gate_node)
+    g.add_node("image_gate", make_image_gate_node(scope_fn))
 
     vision_node = make_vision_node(predict_fn, heatmap_fn)
     g.add_node("vision", vision_node)

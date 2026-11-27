@@ -42,6 +42,7 @@ class SessionManager:
         max_per_ip: int = MAX_SESSIONS_PER_IP,
         rate_limit: tuple[int, int] = (RATE_LIMIT_COUNT, RATE_LIMIT_WINDOW),
         on_expire: Optional[Callable[[str], None]] = None,
+        auto_sweep_interval: Optional[float] = 60.0,
     ):
         self._lock = threading.RLock()
         self.ttl = ttl
@@ -49,6 +50,8 @@ class SessionManager:
         # Called with the session id whenever a session ends (expiry or explicit removal) so that data held
         # elsewhere (graph checkpointer, image cache) is deleted too.
         self.on_expire = on_expire
+        self._auto_sweep_interval = auto_sweep_interval
+        self._sweeper = None
         self.max_per_ip = max_per_ip
         self.rate_count, self.rate_window = rate_limit
         self._sessions: dict[str, SessionEntry] = {}
@@ -96,7 +99,11 @@ class SessionManager:
             return None, "too_many_sessions"
 
         with self._lock:
-            return self._create_locked(client_ip), None
+            entry = self._create_locked(client_ip)
+            if self._auto_sweep_interval and self._sweeper is None:
+                # expire sessions on a timer under any server (dev server, waitress, ...)
+                self._sweeper = start_sweeper(self, self._auto_sweep_interval)
+            return entry, None
 
     def create(self, client_ip: str) -> Optional[SessionEntry]:
         """Like :meth:`create_checked` but returns only the entry (``None`` when refused)."""

@@ -84,3 +84,14 @@ def load_checkpoint(path, device: str | torch.device = "cpu"):
     model.load_state_dict(ckpt["state_dict"])
     model.to(device).eval()
     return model, ckpt
+
+
+def penultimate_features(model: nn.Module, x: torch.Tensor) -> torch.Tensor:
+    """Pooled features just before the classification head, for timm and torchvision models alike."""
+    if hasattr(model, "forward_head"):                       # timm
+        return model.forward_head(model.forward_features(x), pre_logits=True)
+    if hasattr(model, "features") and hasattr(model, "avgpool"):  # torchvision EfficientNet / MobileNet
+        return torch.flatten(model.avgpool(model.features(x)), 1)
+    if hasattr(model, "fc"):                                 # torchvision ResNet
+        return torch.flatten(nn.Sequential(*list(model.children())[:-1])(x), 1)
+    raise ValueError(f"Don't know how to extract features from {type(model).__name__}")

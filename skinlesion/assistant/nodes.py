@@ -17,6 +17,7 @@ from PIL import Image, ImageFilter
 _IMAGE_STORE: dict[str, Image.Image] = {}
 
 from ..config import DISCLAIMER, PERFORMANCE_NOTE
+from ..config import OUT_OF_SCOPE_MESSAGE
 from ..triage import MALIGNANT_OR_PRECANCEROUS, HIGH_RISK_MASS, LOW_CONFIDENCE, MIN_SIDE
 from .fusion import compute_final_risk
 from .intake_fallback import (
@@ -280,6 +281,27 @@ def image_gate_node(state: AssistantState, config: RunnableConfig = None) -> dic
 
     messages.append(AIMessage(content="Image received. Analysing now…"))
     return {"messages": messages, "image_ok": True, "image_retries": retries}
+
+
+def make_image_gate_node(scope_fn=None):
+    """The photo step, plus the out-of-scope gate when ``scope_fn`` is given (image -> {"out_of_scope": bool} or None)."""
+    if scope_fn is None:
+        return image_gate_node
+
+    def gated_image_gate_node(state: AssistantState, config: RunnableConfig = None) -> dict:
+        result = image_gate_node(state, config)
+        if not result.get("image_ok"):
+            return result
+        thread_id = (config or {}).get("configurable", {}).get("thread_id", "default")
+        verdict = scope_fn(_IMAGE_STORE.get(thread_id))
+        if not verdict or not verdict.get("out_of_scope"):
+            return result
+        _IMAGE_STORE.pop(thread_id, None)   # never analyse a refused photo
+        messages = [m for m in result.get("messages", []) if "Analysing now" not in str(getattr(m, "content", ""))]
+        messages.append(AIMessage(content=OUT_OF_SCOPE_MESSAGE))
+        return {"messages": messages, "image_ok": False, "image_retries": state.get("image_retries", 0) + 1}
+
+    return gated_image_gate_node
 
 
 # ---------------------------------------------------------------------------

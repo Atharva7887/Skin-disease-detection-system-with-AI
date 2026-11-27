@@ -23,25 +23,7 @@ This document specifies the safety rules, technical enforcement layers, and corr
 
 Implemented in `skinlesion/assistant/red_flags.py`:
 
-```python
-RED_FLAG_RULES = [
-    ("Rapid growth or change reported",
-     lambda i: i.evolution in ("growing", "changing")),
-    ("Bleeding or oozing reported",
-     lambda i: i.symptoms is not None and "bleeding" in i.symptoms),
-    ("A sore not healed in 4+ weeks with pain",
-     lambda i: i.duration_weeks is not None and i.duration_weeks >= 4
-               and i.symptoms is not None and "pain" in i.symptoms),
-    ("New pain reported in the lesion",
-     lambda i: i.symptoms is not None and "pain" in i.symptoms),
-    ("Itching accompanied by change",
-     lambda i: i.symptoms is not None and "itching" in i.symptoms
-               and i.evolution in ("growing", "changing")),
-    ("New lesion appearing after age 50",
-     lambda i: i.age_band in ("50_64", "65_plus")
-               and i.duration_weeks is not None and i.duration_weeks <= 12),
-]
-```
+The rules live in `skinlesion/assistant/red_flags.py` (single source of truth; an earlier copy here had drifted from the code). Each rule, its exact condition and the open clinical questions about it are listed in `docs/CLINICAL_REVIEW.md`, which a dermatologist has not yet reviewed.
 
 ---
 

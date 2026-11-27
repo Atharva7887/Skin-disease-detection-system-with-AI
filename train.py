@@ -20,6 +20,7 @@ from skinlesion.config import CLASS_CODES, IMG_SIZE
 from skinlesion.data import (LesionDataset, build_transforms, class_weights,
                              load_isic2019, load_metadata, split_by_lesion)
 from skinlesion.evaluate import compute_metrics, predict_loader
+from skinlesion.losses import FocalLoss, WeightedSoftTargetCE
 from skinlesion.model import (build_model, normalization_for, save_checkpoint,
                               set_backbone_trainable)
 
@@ -43,16 +44,25 @@ def parse_args():
     ap.add_argument("--weight-power", type=float, default=1.0,
                     help="Class-weight exponent: 1 = inverse frequency, 0.5 = softer, 0 = off")
     ap.add_argument("--resume", action="store_true", help="Continue from <out-dir>/last.pt if it exists")
+    ap.add_argument("--loss", choices=["ce", "focal"], default="ce", help="ce: weighted CE with label smoothing 0.1")
+    ap.add_argument("--focal-gamma", type=float, default=2.0)
+    ap.add_argument("--mixup", type=float, default=0.0,
+                    help="Probability of applying MixUp/CutMix to a batch (0 = off). Uses soft-target weighted CE.")
+    ap.add_argument("--ema", action="store_true", help="Keep an exponential moving average of the weights; "
+                                                       "evaluate and save the EMA weights")
+    ap.add_argument("--ema-decay", type=float, default=0.999)
     return ap.parse_args()
 
 
-def run_epoch(model, loader, criterion, device, optimizer=None, scaler=None):
+def run_epoch(model, loader, criterion, device, optimizer=None, scaler=None, mixup_fn=None, ema=None):
     training = optimizer is not None
     model.train(training)
     total, n = 0.0, 0
     with torch.set_grad_enabled(training):
         for x, y in loader:
             x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
+            if training and mixup_fn is not None:
+                x, y = mixup_fn(x, y)          # y becomes a soft target (B, classes)
             with torch.autocast(device_type=device.type, enabled=device.type == "cuda"):
                 loss = criterion(model(x), y)
             if training:
@@ -60,8 +70,11 @@ def run_epoch(model, loader, criterion, device, optimizer=None, scaler=None):
                 scaler.scale(loss).backward()
                 scaler.step(optimizer)
                 scaler.update()
-            total += loss.item() * len(y)
-            n += len(y)
+                if ema is not None:
+                    ema.step_count = getattr(ema, "step_count", 0) + 1
+                    ema.update(model, step=ema.step_count)
+            total += loss.item() * len(x)
+            n += len(x)
     return total / n
 
 
@@ -101,13 +114,32 @@ def main():
         return DataLoader(
             LesionDataset(part, build_transforms(name == "train", args.img_size, mean, std)),
             batch_size=args.batch_size, shuffle=name == "train", num_workers=n,
+            drop_last=name == "train" and args.mixup > 0,
             pin_memory=device.type == "cuda", persistent_workers=n > 0 and name != "test",
         )
 
     loaders = {name: make_loader(name, part) for name, part in splits.items()}
 
     weights = class_weights(splits["train"]["label"].to_numpy(), power=args.weight_power).to(device)
-    criterion = nn.CrossEntropyLoss(weight=weights, label_smoothing=0.1)
+    mixup_fn = None
+    if args.mixup > 0:
+        if args.loss != "ce":
+            raise SystemExit("--mixup is implemented with the cross-entropy loss only")
+        from timm.data import Mixup
+        mixup_fn = Mixup(mixup_alpha=0.2, cutmix_alpha=1.0, prob=args.mixup, switch_prob=0.5,
+                         label_smoothing=0.1, num_classes=len(CLASS_CODES))
+        criterion = WeightedSoftTargetCE(weights)
+    elif args.loss == "focal":
+        criterion = FocalLoss(args.focal_gamma, weights)
+    else:
+        criterion = nn.CrossEntropyLoss(weight=weights, label_smoothing=0.1)
+    ema = None
+    if args.ema:
+        from timm.utils import ModelEmaV3
+        ema = ModelEmaV3(model, decay=args.ema_decay, use_warmup=True)  # decay ramps up, so early epochs are not stale
+    eval_model = ema.module if ema is not None else model   # what is validated, saved and tested
+    print(f"loss={args.loss}{f' (gamma {args.focal_gamma})' if args.loss == 'focal' else ''} "
+          f"mixup={args.mixup} ema={args.ema} img_size={args.img_size}")
     scaler = torch.amp.GradScaler(enabled=device.type == "cuda")
 
     out_dir = Path(args.out_dir)
@@ -128,6 +160,8 @@ def main():
     if args.resume and last_path.exists():
         state = torch.load(last_path, map_location=device, weights_only=True)
         model.load_state_dict(state["model"])
+        if ema is not None and "ema" in state:
+            ema.module.load_state_dict(state["ema"])
         start_epoch, best_f1, stale = state["epoch"] + 1, state["best_f1"], state["stale"]
         optimizer, scheduler = start_phase(start_epoch)
         if start_epoch != args.warmup_epochs:  # at the phase boundary the saved optimizer is for the other phase
@@ -143,9 +177,9 @@ def main():
             optimizer, scheduler = start_phase(epoch)
 
         t0 = time.time()
-        train_loss = run_epoch(model, loaders["train"], criterion, device, optimizer, scaler)
+        train_loss = run_epoch(model, loaders["train"], criterion, device, optimizer, scaler, mixup_fn, ema)
         scheduler.step()
-        probs, targets = predict_loader(model, loaders["val"], device)
+        probs, targets = predict_loader(eval_model, loaders["val"], device)
         val = compute_metrics(probs, targets)
         print(f"epoch {epoch + 1:2d}/{args.epochs} loss {train_loss:.4f} "
               f"val acc {val['accuracy']:.3f} bal-acc {val['balanced_accuracy']:.3f} "
@@ -154,23 +188,26 @@ def main():
 
         if val["macro_f1"] > best_f1:
             best_f1, stale = val["macro_f1"], 0
-            save_checkpoint(ckpt_path, model, args.model, args.img_size, {"val": val}, mean, std)
+            save_checkpoint(ckpt_path, eval_model, args.model, args.img_size, {"val": val}, mean, std)
         else:
             stale += 1
-        torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(),
-                    "scheduler": scheduler.state_dict(), "scaler": scaler.state_dict(),
-                    "epoch": epoch, "best_f1": best_f1, "stale": stale}, last_path)
+        state = {"model": model.state_dict(), "optimizer": optimizer.state_dict(),
+                 "scheduler": scheduler.state_dict(), "scaler": scaler.state_dict(),
+                 "epoch": epoch, "best_f1": best_f1, "stale": stale}
+        if ema is not None:
+            state["ema"] = ema.module.state_dict()
+        torch.save(state, last_path)
         if stale >= args.patience:
             print("Early stopping.")
             break
 
     # Final, one-shot evaluation of the best checkpoint on the untouched test split.
     best = torch.load(ckpt_path, map_location=device, weights_only=True)
-    model.load_state_dict(best["state_dict"])
-    probs, targets = predict_loader(model, loaders["test"], device)
+    eval_model.load_state_dict(best["state_dict"])
+    probs, targets = predict_loader(eval_model, loaders["test"], device)
     test = compute_metrics(probs, targets)
-    save_checkpoint(ckpt_path, model, args.model, args.img_size, {"val": best["metrics"]["val"], "test": test}, mean, std)
-    (out_dir / "metrics.json").write_text(json.dumps({"classes": CLASS_CODES, "test": test}, indent=2))
+    save_checkpoint(ckpt_path, eval_model, args.model, args.img_size, {"val": best["metrics"]["val"], "test": test}, mean, std)
+    (out_dir / "metrics.json").write_text(json.dumps({"classes": CLASS_CODES, "args": vars(args), "test": test}, indent=2))
     print(f"\nTEST  acc {test['accuracy']:.3f}  balanced-acc {test['balanced_accuracy']:.3f}  "
           f"macro-F1 {test['macro_f1']:.3f}  melanoma-recall {test['melanoma_recall']:.3f}")
     print(f"Saved {ckpt_path} and {out_dir / 'metrics.json'}")

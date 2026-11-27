@@ -171,7 +171,7 @@ def test_red_flag_bleeding():
 def test_red_flag_unhealed_sore():
     intake = PatientIntake(duration_weeks=5, symptoms=["pain"])
     flags = check_red_flags(intake)
-    assert any("not healed" in f.lower() for f in flags)
+    assert "Present for 4+ weeks and not reported as stable" in flags  # label renamed; behaviour unchanged
 
 
 def test_red_flag_new_after_50():
@@ -915,3 +915,151 @@ def test_absolute_ttl_still_applies_to_an_active_session():
         time.sleep(0.1)
         sm.get(entry.session_id)
     assert sm.get(entry.session_id) is None
+
+
+
+# ===========================================================================
+# 12. Review fixes from the clinician-review packet
+# ===========================================================================
+
+def test_class_descriptions_never_reassure():
+    """The type shown is only the model's closest match and can be wrong (a melanoma shown as a mole)."""
+    from skinlesion.info import CLASS_INFO
+    for code, info in CLASS_INFO.items():
+        text = info["summary"].lower()
+        for word in ("harmless", "non-cancerous", "usually benign", "no treatment", "nothing to worry"):
+            assert word not in text, f"{code}: reassuring wording '{word}'"
+
+
+def test_red_flag_labels_describe_what_is_checked():
+    from skinlesion.assistant.red_flags import RED_FLAG_RULES, check_red_flags
+    labels = [d for d, _ in RED_FLAG_RULES]
+    assert not any("sore" in d.lower() for d in labels), "no question asks about a sore"
+    old_mole = PatientIntake(duration_weeks=52, evolution=None)
+    assert "Present for 4+ weeks and not reported as stable" in check_red_flags(old_mole)  # behaviour unchanged
+
+
+def test_session_manager_starts_its_own_expiry_timer():
+    sm = SessionManager(ttl=0.05, auto_sweep_interval=0.05)
+    sm.create("4.4.4.4")
+    time.sleep(0.4)
+    assert len(sm._sessions) == 0
+    assert SessionManager(auto_sweep_interval=None).create("5.5.5.5") is not None
+
+
+
+# ===========================================================================
+# 13. Out-of-scope gate
+# ===========================================================================
+from skinlesion.config import OUT_OF_SCOPE_MESSAGE
+from skinlesion.ood import ScopeGate, knn_score
+import torch
+from skinlesion.model import build_model, penultimate_features, save_checkpoint
+
+
+def _toy_gate(tmp_path=None):
+    rng = np.random.default_rng(0)
+    centre = np.ones(16, dtype=np.float32)
+    bank = centre + 0.05 * rng.standard_normal((200, 16)).astype(np.float32)
+    val = knn_score(centre + 0.05 * rng.standard_normal((50, 16)).astype(np.float32), bank)
+    return ScopeGate([bank], [val.mean()], [val.std()], threshold=2.0, members=["a.pt"]), centre
+
+
+def test_scope_gate_accepts_familiar_and_refuses_unfamiliar_features(tmp_path):
+    gate, centre = _toy_gate()
+    assert gate.decide([centre[None]])["out_of_scope"] is False
+    assert gate.decide([-centre[None]])["out_of_scope"] is True          # opposite direction: far away
+    gate.save(tmp_path / "g.npz")
+    again = ScopeGate.load(tmp_path / "g.npz")
+    assert again.members == ["a.pt"] and again.decide([-centre[None]])["out_of_scope"] is True
+
+
+def test_predictor_uses_gate_only_for_matching_checkpoints(tmp_path):
+    from skinlesion.predict import Predictor
+    path = tmp_path / "m.pt"
+    save_checkpoint(path, build_model("mobilenet_v3_large", pretrained=False), "mobilenet_v3_large", 64, {})
+    gate, _ = _toy_gate()
+    p = Predictor(str(path), device="cpu")
+    feats = []
+    with torch.no_grad():
+        for model, tf, _ in p.members:
+            feats.append(penultimate_features(model, tf(make_test_image(80)).unsqueeze(0)).numpy())
+    dim = feats[0].shape[1]
+    real = ScopeGate([np.repeat(feats[0], 20, 0)], [0.0], [1.0], threshold=0.5, members=[str(path)])
+    real.save(tmp_path / "match.npz")
+    ScopeGate([np.zeros((5, dim))], [0.0], [1.0], 0.5, members=["other.pt"]).save(tmp_path / "other.npz")
+    assert Predictor(str(path), device="cpu", scope_gate=tmp_path / "other.npz").check_scope(make_test_image(80)) is None
+    verdict = Predictor(str(path), device="cpu", scope_gate=tmp_path / "match.npz").check_scope(make_test_image(80))
+    assert verdict is not None and verdict["out_of_scope"] is False   # the same image it was built from
+
+
+def test_api_refuses_out_of_scope_photos_without_a_result():
+    refuse = lambda img: {"out_of_scope": True, "score": 9.0, "threshold": 1.0}
+    c = create_app(predict=make_fake_predict("mel", 0.9), scope_fn=refuse).test_client()
+    r = c.post("/api/predict", data={"image": (io.BytesIO(png_bytes(make_test_image())), "x.png")})
+    body = r.get_json()
+    assert r.status_code == 422 and body["reason"] == "out_of_scope"
+    assert "predictions" not in body and "not reassurance" in body["error"]
+    ok = create_app(predict=make_fake_predict("nv", 0.9), scope_fn=lambda img: {"out_of_scope": False}).test_client()
+    assert ok.post("/api/predict", data={"image": (io.BytesIO(png_bytes(make_test_image())), "x.png")}).status_code == 200
+
+
+def test_assistant_asks_for_another_photo_when_out_of_scope():
+    from skinlesion.assistant.nodes import _IMAGE_STORE
+    calls = []
+    def fake_predict(img, k=7):
+        calls.append(1)
+        return make_fake_predict("nv", 0.9)(img, k)
+    graph = build_assistant_graph(predict_fn=fake_predict, scope_fn=lambda img: {"out_of_scope": True})
+    cfg = {"configurable": {"thread_id": "oos-1"}}
+    graph.invoke({}, config=cfg)
+    graph.invoke(Command(resume="I understand, continue"), config=cfg)
+    for _ in range(6):
+        graph.invoke(Command(resume="Skip"), config=cfg)
+    out = graph.invoke(Command(resume=png_bytes(make_test_image())), config=cfg)
+    texts = " ".join(str(getattr(m, "content", "")) for m in graph.get_state(cfg).values.get("messages", []))
+    assert OUT_OF_SCOPE_MESSAGE in texts
+    assert not calls, "a refused photo must never reach the classifier"
+    assert "oos-1" not in _IMAGE_STORE
+    assert graph.get_state(cfg).values.get("report") is None
+
+
+@pytest.mark.parametrize("arch", ["mobilenet_v3_large", "efficientnet_b0", "resnet50", "timm/resnet18"])
+def test_penultimate_features_for_timm_and_torchvision(arch):
+    m = build_model(arch, pretrained=False).eval()
+    with torch.no_grad():
+        f = penultimate_features(m, torch.zeros(2, 3, 64, 64))
+    assert f.ndim == 2 and f.shape[0] == 2
+
+
+def test_batched_tta_views_equal_one_by_one_views():
+    """Running the 8 views as one batch must give the same probabilities as eight separate passes."""
+    from skinlesion.predict import dihedral_views, model_probs
+    m = build_model("mobilenet_v3_large", pretrained=False).eval()
+    x = torch.rand(2, 3, 64, 64)
+    with torch.no_grad():
+        one_by_one = torch.stack([torch.softmax(m(v).float(), 1) for v in dihedral_views(x)]).mean(0)
+    assert torch.allclose(model_probs(m, x, tta=True), one_by_one, atol=1e-5)
+    assert model_probs(m, x, tta=False).shape == (2, 7)
+
+
+def test_predictor_runs_model_work_on_one_reused_thread(tmp_path):
+    """Thread-per-request servers must not pay CUDA per-thread setup on every request (measured 13x slower)."""
+    import threading
+    from skinlesion.predict import Predictor
+    path = tmp_path / "m.pt"
+    save_checkpoint(path, build_model("mobilenet_v3_large", pretrained=False), "mobilenet_v3_large", 64, {})
+    p = Predictor(str(path), device="cpu")
+    seen = set()
+    original = p._predict
+    def spy(*a, **k):
+        seen.add(threading.current_thread().name)
+        return original(*a, **k)
+    p._predict = spy
+    img = make_test_image(80)
+    expected = p.predict(img, 7)
+    results = []
+    threads = [threading.Thread(target=lambda: results.append(p.predict(img, 7))) for _ in range(3)]
+    [t.start() for t in threads]; [t.join() for t in threads]
+    assert all(r == expected for r in results)
+    assert len(seen) == 1 and next(iter(seen)).startswith("inference")
