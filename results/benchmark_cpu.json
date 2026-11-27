@@ -1,0 +1,31 @@
+{
+  "device": "cpu",
+  "latency_ms": {
+    "legacy": {
+      "p50": 8381.4,
+      "p95": 8608.2
+    },
+    "batched": {
+      "p50": 7193.9,
+      "p95": 7360.5
+    },
+    "single-fp16": {
+      "p50": 1046.1,
+      "p95": 1074.8
+    }
+  },
+  "agreement_vs_legacy": {
+    "batched": {
+      "same_top_class": 1.0,
+      "same_risk_flag": 1.0,
+      "max_prob_diff": 0.0,
+      "n": 5
+    },
+    "single-fp16": {
+      "same_top_class": 1.0,
+      "same_risk_flag": 1.0,
+      "max_prob_diff": 0.03112,
+      "n": 5
+    }
+  }
+}
