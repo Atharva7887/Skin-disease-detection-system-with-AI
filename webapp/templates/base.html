@@ -1,25 +1,115 @@
 <!doctype html>
-<html lang="en">
+{#- design system: tasteskill 2.5 kit in static/assets (system.css, layout, motion, moments, diagrams).
+    type software / site-kind software. deal: hero centred, nav-mega, footer-dark, close-word, rhythm dark-band,
+    buttons tonal, mark arc, palette linen-harbour (white-navy-tab dealt first; its orange accent clashes with the
+    amber "Review advised" flag, so the next one), type host. moment: line-carries-colour (home #limits). -#}
+<html lang="en" data-type="software" data-radius="soft" data-ground="sand" data-buttons="tonal" data-motion>
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Skin Cancer Awareness{% endblock %}</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{% block title %}Skin Cancer Awareness: photo screening research tool{% endblock %}</title>
+<meta name="description" content="{% block description %}A research prototype that compares a close-up skin-spot photo with seven lesion types and says when a clinician should look.{% endblock %}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{ self.title() }}">
+<meta property="og:description" content="{{ self.description() }}">
+<meta property="og:image" content="{{ url_for('static', filename='share.jpg') }}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+<meta name="theme-color" content="#f3f1ec">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='assets/system.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='assets/ui/cards.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='assets/motion/motion.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='assets/backgrounds/backgrounds.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='assets/layout/layout.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='assets/icons/icon.css') }}">
+<style>
+:root {
+  --p-bg: #f3f1ec; --p-surface: #e6e2d9; --p-ink: #1d2530; --p-muted: #5a6270;
+  --p-accent: #2c5877; --p-accent-ink: #ffffff; --p-action: #2c5877; --p-action-ink: #ffffff;
+  --p-inv-bg: #1d2530; --p-inv-surface: #29313b; --p-inv-ink: #f3f1ec; --p-inv-muted: #9a9d9f;
+  --p-inv-accent: #f3f1ec; --p-inv-accent-ink: #1d2530; --p-inv-action: #f3f1ec; --p-inv-action-ink: #1d2530;
+  --font-display: "Host Grotesk", system-ui, sans-serif;
+  --font-text: "Host Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.04em;
+}
+</style>
+<link rel="stylesheet" href="{{ url_for('static', filename='assets/diagrams/diagram.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="{{ url_for('static', filename='assets/backgrounds/backgrounds.js') }}"></script>
+{% block head %}{% endblock %}
 </head>
-<body>
-<header>
-  <a class="brand" href="{{ url_for('home') }}">
-    <svg width="22" height="26" viewBox="0 0 22 26" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 9c-4-3-6-8-3-8s5 4 5 8l-6 16m6-16c4-3 6-8 3-8s-5 4-5 8l6 16"/></svg>
-    Skin Cancer Awareness
-  </a>
-  <nav>
-    <a href="{{ url_for('learn') }}">More about Skin Cancer</a>
-    <a href="{{ url_for('contact') }}">Contact Us</a>
-    <a class="btn" href="{{ url_for('take_test') }}">Take a Test</a>
-  </nav>
+<body class="{% block body_class %}page{% endblock %}">
+{% set nav = request.endpoint %}
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="{{ url_for('home') }}"><span class="mark" data-mark="arc" aria-hidden="true"></span>Skin Cancer Awareness</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item">
+        <a class="nav__link" href="{{ url_for('learn') }}"{% if nav == 'learn' %} aria-current="page"{% endif %}>Pipeline <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">Two ways to check</p>
+              <a href="{{ url_for('learn') }}#quick">Quick photo check<span>One photo, one result</span></a>
+              <a href="{{ url_for('learn') }}#guided">Guided check<span>Six questions, then the photo</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">Under the hood</p>
+              <a href="{{ url_for('technical') }}">Accuracy<span>Every number from the test set</span></a>
+              <a href="{{ url_for('build') }}">Build log<span>Data, models, training, speed</span></a>
+            </div>
+            <a class="menu-card span-3 start-10" href="{{ url_for('take_test') }}">
+              <div class="panel"><img class="frame__img" src="{{ url_for('static', filename='samples/sample4.jpg') }}" alt="Dermoscopy photo of a pink, scar-like skin lesion"></div>
+              <span class="t-card">Try a sample photo</span>
+              <span class="t-small muted">Four dermoscopy photos ready to run</span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="{{ url_for('technical') }}"{% if nav == 'technical' %} aria-current="page"{% endif %}>Accuracy</a></div>
+      <div class="nav__item"><a class="nav__link" href="{{ url_for('build') }}"{% if nav == 'build' %} aria-current="page"{% endif %}>Build</a></div>
+      <div class="nav__item"><a class="nav__link" href="{{ url_for('contact') }}"{% if nav == 'contact' %} aria-current="page"{% endif %}>Contact</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="{{ url_for('take_test') }}">Check a photo</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
 </header>
-<main>{% block content %}{% endblock %}</main>
-<footer>{{ disclaimer }} &middot; <a href="{{ url_for('technical') }}">Technical details</a></footer>
+
+<main id="top"{% block main_attrs %} class="doc"{% endblock %}>
+{% block content %}{% endblock %}
+</main>
+
+{% block footer %}
+<footer class="footer footer--dark ground-inverse site-footer" id="contact-links">
+  <div class="wrap">
+    {% include "_footer_links.html" %}
+  </div>
+</footer>
+{% endblock %}
+
+{% block actionbar %}
+<nav class="actionbar" aria-label="Quick actions">
+  <a class="btn btn--primary" href="{{ url_for('take_test') }}">Check a photo</a>
+</nav>
+{% endblock %}
+<script type="module" src="{{ url_for('static', filename='assets/system.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='assets/motion/motion.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='assets/layout/layout.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='assets/diagrams/mount.js') }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

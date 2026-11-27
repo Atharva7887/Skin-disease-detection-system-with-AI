@@ -1,31 +1,78 @@
 {% extends "base.html" %}
-{% block title %}More about Skin Cancer{% endblock %}
+{% block title %}Pipeline: Skin Cancer Awareness{% endblock %}
+{% block description %}What happens to a skin-spot photo, step by step, and which decisions are made by fixed rules in code.{% endblock %}
 {% block content %}
-<h1>More about Skin Cancer</h1>
-<p class="lead">How this tool works, the seven lesion types it recognises, and how to protect your skin.</p>
+<section aria-labelledby="learn-h">
+  <div class="wrap">
+    <div class="doc-head">
+      <h1 id="learn-h">What happens to your photo</h1>
+      <p class="t-lead">Two ways to run a check. In both, a fixed rule in code sets the flag, and the models see only the photo.</p>
+    </div>
+    <p class="callout" style="margin-top:var(--s-7)">{{ disclaimer }} {{ performance_note }} The models learned from dermoscopy photos taken through a skin lens, so results on ordinary phone photos and on darker skin are expected to be worse.</p>
+  </div>
+</section>
 
-<h2>How it works</h2>
-<p>You upload a photo of a skin lesion. Three neural networks (ConvNeXt-V2, EfficientNetV2 and MaxViT), trained on
-the public HAM10000 and ISIC 2019 dermoscopy datasets (about 25,000 images), each estimate how closely it resembles
-seven lesion categories, and their estimates are averaged. A rule-based step then flags results that involve
-potentially malignant categories or low confidence and recommends clinician review. The optional heatmap shows
-which image regions most influenced the prediction; it is not an outline of the lesion.</p>
-<p class="callout">{{ disclaimer }} {{ performance_note }} Accuracy on phone photos and darker skin tones is expected to be lower than on the
-dermoscopic training data.</p>
+<section id="quick" aria-labelledby="quick-h">
+  <div class="wrap">
+    <h2 id="quick-h">Quick photo check</h2>
+    <div class="flow" role="list" aria-label="Quick photo check, step by step">
+      <div class="node" role="listitem"><h3>Your photo</h3><p>JPEG, PNG or WEBP, up to 8 MB. Read in memory and never written to disk.</p></div>
+      <div class="node" role="listitem"><h3>Photo checks</h3><ul><li>Big enough and not blank</li><li>Like the training photos at all? If not, it is refused instead of guessed at.</li></ul></div>
+      <div class="node is-key" role="listitem"><h3>Three models</h3><ul><li>ConvNeXt-V2</li><li>EfficientNetV2-S</li><li>MaxViT</li></ul><p>Each sees the photo in 8 orientations; all answers are averaged.</p></div>
+      <div class="node is-rule" role="listitem"><h3>Risk rule</h3><p>See a doctor when a cancer type is the top match or holds at least 20% of the probability. Written in code; no AI decides it.</p></div>
+      <div class="node" role="listitem"><h3>Your result</h3><ul><li>The flag</li><li>Closest lesion types with calibrated percentages</li><li>An optional heatmap of where the model looked</li></ul></div>
+    </div>
+  </div>
+</section>
 
-<p><a class="btn outline" href="{{ url_for('technical') }}">Technical details: accuracy, F1, hardware</a></p>
+<section id="guided" aria-labelledby="guided-h">
+  <div class="wrap">
+    <h2 id="guided-h">Guided check with questions</h2>
+    <div class="flow" role="list" aria-label="Guided check, step by step">
+      <div class="node" role="listitem"><h3>Consent</h3><p>What happens to your answers and photo, shown before anything is collected.</p></div>
+      <div class="node" role="listitem"><h3>Six questions</h3><p>How long, any change, symptoms, where on the body, age range, history. Each can be skipped.</p></div>
+      <div class="node is-rule" role="listitem"><h3>Red-flag rules</h3><p>Plain rules in code, such as bleeding or recent change. Awaiting review by a dermatologist.</p></div>
+      <div class="node is-key" role="listitem"><h3>Same checks and models</h3><p>Plus a blur check. The answers are never shown to the models: they see only the photo.</p></div>
+      <div class="node" role="listitem"><h3>Combined result</h3><p>The higher of the photo's risk and the answers' risk. Answers can only raise concern. Printable report.</p></div>
+    </div>
+  </div>
+</section>
 
-<h2>Lesion types</h2>
-<div class="class-list">
-  {% for code, i in info.items() %}
-  <article class="about"><h3>{{ i.title }}</h3><p>{{ i.summary }}</p></article>
-  {% endfor %}
-</div>
+<section aria-labelledby="never-h">
+  <div class="wrap">
+    <h2 id="never-h">Three things the tool never does</h2>
+    <div class="type-list">
+      <article><h3>Keep or send your photo</h3><p>Nothing goes to another service, and nothing is kept after the session ends.</p></article>
+      <article><h3>Let a language model set the flag</h3><p>No AI language model decides, raises or lowers the risk flag.</p></article>
+      <article><h3>Call a result safe</h3><p>A low result is never presented as safe: the tool misses some cancers.</p></article>
+    </div>
+  </div>
+</section>
 
-<h2>Precautions</h2>
-<div class="cards">
-  {% for title, text in precautions %}
-  <div><h3>{{ title }}</h3><p>{{ text }}</p></div>
-  {% endfor %}
-</div>
+<section aria-labelledby="types-h">
+  <div class="wrap">
+    <h2 id="types-h">The seven lesion types</h2>
+    <p class="note">General information about each type. When the tool names one, it is only the closest match, and it can be wrong.</p>
+    <div class="type-list">
+      {% for code, i in info.items() %}
+      <article><h3>{{ i.title }}</h3><p>{{ i.summary }}</p></article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="care-h">
+  <div class="wrap">
+    <h2 id="care-h">Looking after your skin</h2>
+    <div class="type-list">
+      {% for title, text in precautions %}
+      <article><h3>{{ title }}</h3><p>{{ text }}</p></article>
+      {% endfor %}
+    </div>
+    <div class="next-link">
+      <p>Accuracy, calibration and the confusion matrix, measured on 1,511 test images.</p>
+      <a class="btn btn--secondary" href="{{ url_for('technical') }}">See the accuracy figures</a>
+    </div>
+  </div>
+</section>
 {% endblock %}

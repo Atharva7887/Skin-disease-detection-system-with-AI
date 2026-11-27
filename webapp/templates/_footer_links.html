@@ -1,0 +1,20 @@
+<div class="closing__links">
+  <div class="grid">
+    <div class="span-6 stack-4">
+      <a class="footer__mark nav__logo" href="{{ url_for('home') }}"><span class="mark" data-mark="arc" aria-hidden="true"></span>Skin Cancer Awareness</a>
+      <p class="footer__lede measure">{{ disclaimer }}</p>
+    </div>
+    <div class="span-3 start-7 footer__col"><h3>Tool</h3><ul>
+      <li><a href="{{ url_for('take_test') }}">Check a photo</a></li>
+      <li><a href="{{ url_for('learn') }}">Pipeline</a></li>
+      <li><a href="{{ url_for('technical') }}">Accuracy</a></li>
+      <li><a href="{{ url_for('build') }}">Build log</a></li>
+    </ul></div>
+    <div class="span-3 footer__col"><h3>Project</h3><ul>
+      <li><a href="https://github.com/Atharva7887/Skin-disease-detection-system-with-AI">Source on GitHub</a></li>
+      <li><a href="https://github.com/Atharva7887/Skin-disease-detection-system-with-AI/issues">Report an issue</a></li>
+      <li><a href="{{ url_for('contact') }}">Contact</a></li>
+    </ul></div>
+  </div>
+  <div class="footer__legal"><span>&copy; 2026 Skin Cancer Awareness, a research project. Not a medical device.</span></div>
+</div>

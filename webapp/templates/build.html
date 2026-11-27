@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+{% block title %}Build log: how the skin-spot screening models were made{% endblock %}
+{% block description %}The data, models, fine-tuning recipe, calibration, scope gate, speed work and libraries behind the skin-spot screening research tool.{% endblock %}
+{% block content %}
+{% set e = card.ensemble if card else None %}
+<section aria-labelledby="build-h">
+  <div class="wrap">
+    <div class="doc-head">
+      <h1 id="build-h">How the screening models were built</h1>
+      <p class="t-lead">From a decision tree on raw pixels to a calibrated three-model ensemble with a scope gate, step by step, with the numbers each step produced.</p>
+    </div>
+    <nav class="toc" aria-label="On this page">
+      <a href="#system">The system</a><a href="#data">Data</a><a href="#models">Models</a><a href="#training">Fine-tuning</a>
+      <a href="#inference">Ensemble and calibration</a><a href="#gate">Scope gate</a><a href="#speed">Speed</a>
+      <a href="#assistant">Guided check</a><a href="#stack">Libraries</a><a href="#progress">Progress</a>
+    </nav>
+  </div>
+</section>
+
+<section id="system" aria-labelledby="system-h">
+  <div class="wrap">
+    <h2 id="system-h">The system in one picture</h2>
+    <div class="prose"><p>A browser sends one photo to a Flask server. The server checks the photo, runs three image models on it
+    at once, averages their answers and applies a fixed rule to decide the flag. Nothing is written to disk.</p></div>
+    <div class="card card--open diagram-band">
+      <div class="panel"><div class="dg" data-diagram><script type="application/json">{
+        "layout": "lanes",
+        "alt": "The photo passes size, blur and scope checks, then goes to three models in parallel, each seeing eight orientations.",
+        "input": {"label": "Photo upload", "sub": "Flask, in memory"},
+        "core": {"label": "Checks and scope gate"},
+        "lanes": [
+          {"label": "ConvNeXt-V2", "sub": "8 views, 1 batch", "done": true},
+          {"label": "EfficientNetV2-S", "sub": "8 views, 1 batch", "done": true},
+          {"label": "MaxViT", "sub": "8 views, 1 batch", "done": true}
+        ]
+      }</script></div></div>
+    </div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Step</th><th>What happens</th><th>Where in the code</th></tr></thead>
+      <tbody>
+      <tr><td>1. Upload</td><td>JPEG, PNG or WEBP up to 8 MB, decoded with Pillow; decompression bombs refused</td><td><code>webapp/app.py</code></td></tr>
+      <tr><td>2. Quality checks</td><td>Too small or blank photos are sent back with a reason; the guided check also refuses obviously blurred ones</td><td><code>skinlesion/triage.py</code>, <code>assistant/nodes.py</code></td></tr>
+      <tr><td>3. Scope gate</td><td>Refuses images unlike the training photos (screenshots, noise, far-away shots)</td><td><code>skinlesion/ood.py</code></td></tr>
+      <tr><td>4. Ensemble</td><td>Three models, each on 8 flipped and rotated views; softmax probabilities averaged</td><td><code>skinlesion/predict.py</code></td></tr>
+      <tr><td>5. Calibration</td><td>Displayed percentages divided by a temperature of 0.48 so they match real accuracy</td><td><code>webapp/calibration.json</code></td></tr>
+      <tr><td>6. Risk rule</td><td>Fixed thresholds on the raw probabilities set the flag</td><td><code>skinlesion/triage.py</code></td></tr>
+      <tr><td>7. Heatmap</td><td>Optional Grad-CAM from the first model, labelled experimental</td><td><code>skinlesion/gradcam.py</code></td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="data" aria-labelledby="data-h">
+  <div class="wrap">
+    <h2 id="data-h">The data, and why the split matters</h2>
+    <div class="prose">
+      <p>All images are dermoscopy photos: taken through a skin lens that removes glare and magnifies the spot. Each is
+      labelled with one of seven lesion types.</p>
+      <ul>
+        <li><b>HAM10000</b>: about 10,000 images. Split by lesion, not by image, because the same mole is often
+        photographed several times; an image-level split would let the model see the test lesion during training.
+        Result: 8,011 training images, 1,002 validation, 1,002 held-out test.</li>
+        <li><b>ISIC 2019</b>: 14,885 extra images, used for training only. Every image that also appears in the HAM10000
+        or ISIC 2018 test sets was removed first.</li>
+        <li><b>ISIC 2018 Task 3 test set</b>: 1,511 independent images (171 melanomas, 908 moles). Used only to report
+        results, never to choose a model or a threshold.</li>
+      </ul>
+      <p>About 60% of images are ordinary moles, so a model can score high accuracy by favouring them. That is why the
+      headline metric here is <b>macro-F1</b>, which weighs all seven types equally.</p>
+    </div>
+  </div>
+</section>
+
+<section id="models" aria-labelledby="models-h">
+  <div class="wrap">
+    <h2 id="models-h">Three different model families</h2>
+    <div class="prose"><p>Each model was first trained by its authors on ImageNet (millions of everyday photos), so it already
+    recognises edges, textures and shapes. Fine-tuning teaches it the seven lesion types. Three different designs make
+    different mistakes, which is why averaging them helps.</p></div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Model</th><th>Design</th><th>Weights</th><th>Pretrained on</th>{% if card %}<th>ISIC 2018 macro-F1 alone</th>{% endif %}</tr></thead>
+      <tbody>
+      <tr><td>ConvNeXt-V2 tiny</td><td>A modern convolutional network: slides small filters over the image</td><td>27.9 M</td><td>ImageNet-22k, then 1k</td>{% if card %}<td>{{ '%.3f' % card.models[0].isic2018.macro_f1 }}</td>{% endif %}</tr>
+      <tr><td>EfficientNetV2-S</td><td>A convolutional network scaled for speed per unit of accuracy</td><td>20.2 M</td><td>ImageNet-21k, then 1k</td>{% if card %}<td>{{ '%.3f' % card.models[1].isic2018.macro_f1 }}</td>{% endif %}</tr>
+      <tr><td>MaxViT tiny</td><td>A hybrid: convolutions plus attention, which compares every region of the image with every other</td><td>30.4 M</td><td>ImageNet-1k</td>{% if card %}<td>{{ '%.3f' % card.models[2].isic2018.macro_f1 }}</td>{% endif %}</tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="training" aria-labelledby="training-h">
+  <div class="wrap">
+    <h2 id="training-h">The fine-tuning recipe</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Choice</th><th>Setting</th><th>Why, in plain words</th></tr></thead>
+      <tbody>
+      <tr><th>Warm-up</th><td>2 epochs training only the new last layer</td><td>The new layer starts random; training it alone first stops it from wrecking the pretrained features</td></tr>
+      <tr><th>Full fine-tuning</th><td>All layers, backbone at a third of the head's learning rate</td><td>The pretrained layers need only small adjustments</td></tr>
+      <tr><th>Optimiser</th><td>AdamW, weight decay 0.01, batch 32</td><td>The standard choice for fine-tuning; weight decay discourages over-fitting</td></tr>
+      <tr><th>Schedule</th><td>Cosine decay from a peak of 2e-4 to 3e-4, by model</td><td>Large steps early, small careful steps at the end</td></tr>
+      <tr><th>Loss</th><td>Cross-entropy, label smoothing 0.1, square-root inverse-frequency class weights</td><td>Rare types count more, but not so much that moles are ignored; smoothing stops over-confidence</td></tr>
+      <tr><th>Augmentation</th><td>Random crops, flips, rotation up to 30 degrees, colour jitter</td><td>A lesion has no "up", and lighting varies between clinics</td></tr>
+      <tr><th>Mixed precision</th><td>16-bit maths where safe</td><td>About twice the speed on the GPU with no loss of accuracy</td></tr>
+      <tr><th>Model selection</th><td>Best validation macro-F1, early stopping after 5 to 6 epochs without gain</td><td>Picks the model on validation data, never on the test set</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Each model trained in 17 to 68 minutes on one laptop RTX 5070. New options in <code>train.py</code> under test on a rented RTX PRO 4500 GPU: focal loss, MixUp and CutMix, an exponential moving average of the weights, 384 px inputs and age, sex and body site as extra inputs.</p>
+  </div>
+</section>
+
+<section id="inference" aria-labelledby="inference-h">
+  <div class="wrap">
+    <h2 id="inference-h">Ensemble, test-time views and calibration</h2>
+    <div class="prose">
+      <p><b>Ensemble.</b> The three models' probabilities are averaged. On the ISIC 2018 test set this beats the best single
+      model{% if card %} ({{ '%.3f' % card.models[2].isic2018.macro_f1 }} to {{ '%.3f' % e.isic2018.macro_f1 }} macro-F1){% endif %}.</p>
+      <p><b>Eight views.</b> Each model sees the photo in all eight flips and quarter-turns and the answers are averaged.
+      Accuracy barely moves, but the melanoma flag rate rises from about 86% to 89.5%.</p>
+      {% if e and e.calibration %}{% set c = e.calibration.isic2018 %}
+      <p><b>Calibration.</b> Raw averaged probabilities were too timid: the models said {{ '%.0f' % (c.raw.mean_confidence * 100) }}%
+      on average while being right {{ '%.0f' % (c.accuracy * 100) }}% of the time. Dividing the scores by one fitted number, a temperature of 0.48, fixes
+      that: calibration error fell from {{ '%.3f' % c.raw.ece }} to {{ '%.3f' % c.calibrated.ece }}. The temperature was fitted on validation images only.</p>
+      {% endif %}
+      <p><b>The risk rule</b> uses the raw, uncalibrated probabilities: <i>{{ e.risk_flag.rule if e else '' }}</i>. The 20%
+      threshold was fixed before looking at the test data and is never tuned on it.</p>
+    </div>
+  </div>
+</section>
+
+<section id="gate" aria-labelledby="gate-h">
+  <div class="wrap">
+    <h2 id="gate-h">The scope gate: refusing instead of guessing</h2>
+    <div class="prose"><p>A classifier always answers, even for a photo of a cat. The gate measures how far a photo sits from the
+    training photos inside the models' own feature space, and refuses it when it is further away than 95% of the
+    validation lesions.</p></div>
+    {% if ood %}
+    <div class="table-scroll"><table>
+      <thead><tr><th>Test set</th><th>Refused</th></tr></thead>
+      <tbody>
+      {% for name, rate in ood.detection_on_test_sets.items() %}<tr><td>{{ name[:1] | upper }}{{ name[1:] }}</td><td>{{ '%.0f' % (rate * 100) }}%</td></tr>{% endfor %}
+      <tr class="total"><td>Real ISIC 2018 lesions (the cost)</td><td>{{ '%.1f' % (ood.isic2018_lesions_refused * 100) }}%</td></tr>
+      <tr class="total"><td>Real ISIC 2018 melanomas (the cost)</td><td>{{ '%.1f' % (ood.isic2018_melanomas_refused * 100) }}%</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Method: {{ ood.method }}. {{ ood.note }}</p>
+    {% endif %}
+    <p class="note">Ten detectors were compared (max-softmax, energy, Mahalanobis, k-nearest-neighbours and others) in <code>scripts/ood_study.py</code>; k-nearest-neighbours on all three models' features won.</p>
+  </div>
+</section>
+
+<section id="speed" aria-labelledby="speed-h">
+  <div class="wrap">
+    <h2 id="speed-h">Speed: from 2.6 s to 0.2 s per request</h2>
+    <div class="prose">
+      <p><b>Batching the views.</b> The eight views used to run as eight separate passes per model, 24 in all. They now go
+      through each model as one batch of eight, so the GPU works in parallel.</p>
+      <p><b>One inference thread.</b> The web server answers each request on a new thread, and CUDA spends seconds setting
+      up every new thread. All model work now runs on one long-lived worker thread, so that cost is paid once. A live
+      request fell from about 2.6 s to about 0.2 s.</p>
+    </div>
+    {% if bench %}
+    <div class="table-scroll"><table>
+      <thead><tr><th>Mode ({{ bench.device }})</th><th>Median</th><th>95th percentile</th><th>Same top class as before</th><th>Same flag as before</th></tr></thead>
+      <tbody>
+      {% for mode, t in bench.latency_ms.items() %}
+      {% set ag = bench.agreement_vs_legacy.get(mode) %}
+      <tr><td>{{ {'legacy': 'Before: 24 separate passes', 'batched': 'Now: 3 batched passes', 'batched-fp16': '3 batched passes, 16-bit', 'single-fp16': 'No extra views, 16-bit'}.get(mode, mode) }}</td>
+          <td>{{ t.p50 }} ms</td><td>{{ t.p95 }} ms</td>
+          <td>{{ '%.1f%%' % (ag.same_top_class * 100) if ag else '-' }}</td><td>{{ '%.1f%%' % (ag.same_risk_flag * 100) if ag else '-' }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <p class="note">Model time only, from <code>scripts/benchmark_inference.py</code> on ISIC 2018 images.</p>
+    {% endif %}
+  </div>
+</section>
+
+<section id="assistant" aria-labelledby="assistant-h">
+  <div class="wrap">
+    <h2 id="assistant-h">The guided check</h2>
+    <div class="prose">
+      <p>A state machine built with LangGraph walks through consent, six questions and the photo. Each answer is checked
+      with Pydantic. Red-flag rules (bleeding, recent change, a sore that does not heal) live in plain Python and are
+      documented for a dermatologist's review in <code>docs/CLINICAL_REVIEW.md</code>.</p>
+      <p>The final level is the higher of the photo's flag and the answers' flag, so answers can only raise concern. An optional
+      language model (Claude, through LangChain) may word explanations and answer questions; it never sees the flag
+      logic and cannot change it. Sessions are wiped after ten idle minutes.</p>
+    </div>
+  </div>
+</section>
+
+<section id="stack" aria-labelledby="stack-h">
+  <div class="wrap">
+    <h2 id="stack-h">Libraries and what each one does</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Tool</th><th>Used for</th></tr></thead>
+      <tbody>
+      <tr><th>PyTorch</th><td>Training and running the networks on the GPU, mixed precision</td></tr>
+      <tr><th>timm</th><td>The pretrained ConvNeXt-V2, EfficientNetV2 and MaxViT models; MixUp and weight averaging</td></tr>
+      <tr><th>torchvision</th><td>Image transforms and augmentation</td></tr>
+      <tr><th>NumPy and pandas</th><td>Metadata tables, splits, feature banks for the scope gate</td></tr>
+      <tr><th>scikit-learn</th><td>Metrics: macro-F1, balanced accuracy, confusion matrices</td></tr>
+      <tr><th>Pillow and OpenCV</th><td>Decoding uploads; colour-constancy and hair-removal experiments</td></tr>
+      <tr><th>Flask</th><td>The web pages and the JSON API</td></tr>
+      <tr><th>waitress</th><td>The production web server inside Docker</td></tr>
+      <tr><th>LangGraph, LangChain, Pydantic</th><td>The guided check's state machine, the optional language model, validated answers</td></tr>
+      <tr><th>pytest and GitHub Actions</th><td>The test suite, run on every push</td></tr>
+      <tr><th>Docker</th><td>A reproducible, non-root image for deployment</td></tr>
+      <tr><th>RunPod</th><td>A rented RTX PRO 4500 GPU for running training experiments in parallel</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="progress" aria-labelledby="progress-h">
+  <div class="wrap">
+    <h2 id="progress-h">Progress, in order</h2>
+    <ol class="timeline">
+      <li><span class="when">Start</span><div><h3>Decision tree on raw pixels</h3><p>The original project: a decision tree on flattened 64 by 64 pixel images. Kept in <code>legacy/</code> for reference.</p></div></li>
+      <li><span class="when">Baseline</span><div><h3>EfficientNet-B0, HAM10000 only</h3><p>A pretrained network with a proper lesion-level split: 0.601 macro-F1 on ISIC 2018.</p></div></li>
+      <li><span class="when">Better model</span><div><h3>ConvNeXt-V2 tiny</h3><p>Same data, a stronger backbone: 0.661.</p></div></li>
+      <li><span class="when">More data</span><div><h3>Plus 14,885 ISIC 2019 images</h3><p>And softer class weights: 0.766. Two changes at once, so the gain cannot be split between them.</p></div></li>
+      <li><span class="when">Ensemble</span><div><h3>Three model families averaged</h3><p>MaxViT alone 0.786; the three together {{ '%.3f' % e.isic2018.macro_f1 if e else '0.812' }}, {{ '%.1f' % (e.isic2018.accuracy * 100) if e else '87.0' }}% accuracy.</p></div></li>
+      <li><span class="when">Trust</span><div><h3>Calibration and a fixed risk rule</h3><p>Percentages that mean what they say; a flag decided by code, never by a language model.</p></div></li>
+      <li><span class="when">Safety</span><div><h3>Scope gate and guided check</h3><p>Refuses photos it was not built for; adds questions whose answers can only raise concern.</p></div></li>
+      <li><span class="when">Speed</span><div><h3>Batched views and one inference thread</h3><p>A request went from about 2.6 s to about 0.2 s.</p></div></li>
+      <li><span class="when">Now</span><div><h3>Training experiments on a cloud GPU</h3><p>Focal loss, MixUp with weight averaging, 384 px inputs and metadata fusion, compared on validation data before any test-set run.</p></div></li>
+    </ol>
+    <div class="next-link">
+      <p>The full test-set figures, calibration tables and confusion matrix.</p>
+      <a class="btn btn--secondary" href="{{ url_for('technical') }}">See the accuracy figures</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

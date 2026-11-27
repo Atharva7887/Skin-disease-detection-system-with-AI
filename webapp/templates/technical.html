@@ -1,132 +1,161 @@
 {% extends "base.html" %}
-{% block title %}Technical details - Skin Cancer Awareness{% endblock %}
+{% block title %}Accuracy: Skin Cancer Awareness{% endblock %}
+{% block description %}Accuracy, calibration, per-type results and the confusion matrix of the three-model ensemble, measured on 1,511 independent test images.{% endblock %}
 {% block content %}
-<h1>Technical details</h1>
-<p class="lead">How the model was built and how well it performs, with the limits stated plainly.</p>
-<p class="callout">{{ disclaimer }} {{ performance_note }}</p>
+<section aria-labelledby="tech-h">
+  <div class="wrap">
+    <div class="doc-head">
+      <h1 id="tech-h">Accuracy on images it never saw</h1>
+      <p class="t-lead">How well the shipped ensemble performs, how its confidence is calibrated, and where it fails.</p>
+    </div>
+    <p class="callout" style="margin-top:var(--s-7)">{{ disclaimer }} {{ performance_note }}</p>
+  </div>
+</section>
 
 {% if not card %}
-<p class="error">The model card has not been generated yet. Run <code>python scripts/make_model_card.py</code>.</p>
+<section><div class="wrap"><p class="error">The model card has not been generated yet. Run <code>python scripts/make_model_card.py</code>.</p></div></section>
 {% else %}
 {% set e = card.ensemble %}
-<h2>Headline numbers</h2>
-<p>Ensemble of three models, measured on {{ card.eval_sets.isic2018 }}</p>
-<div class="stats">
-  <p>Accuracy<strong>{{ '%.1f' % (e.isic2018.accuracy * 100) }}%</strong></p>
-  <p>Macro-F1<strong>{{ '%.3f' % e.isic2018.macro_f1 }}</strong></p>
-  <p>Balanced accuracy<strong>{{ '%.3f' % e.isic2018.balanced_accuracy }}</strong></p>
-  <p>Melanomas flagged<strong>{{ '%.0f' % (e.risk_flag.melanoma_flagged * 100) }}%</strong></p>
-</div>
-<details class="def">
-  <summary>What do these mean?</summary>
-  <p><b>Accuracy</b>: share of images given the correct lesion type. It looks good partly because 60% of images
-  are ordinary moles. <b>Balanced accuracy</b>: the average recall over the seven classes, so rare types count
-  equally. <b>Macro-F1</b>: the average over classes of the harmonic mean of precision and recall; it punishes
-  neglecting rare classes. <b>Melanomas flagged</b>: how often the app's risk flag fires on a real melanoma
-  (the flag is a separate rule on top of the classifier: {{ e.risk_flag.rule }}). On the same images it also flags
-  {{ '%.0f' % (e.risk_flag.nevus_flagged * 100) }}% of ordinary moles.</p>
-</details>
+<section aria-labelledby="head-h">
+  <div class="wrap">
+    <h2 id="head-h">Headline figures</h2>
+    <dl class="figures">
+      <div><dt>Accuracy</dt><dd>{{ '%.1f' % (e.isic2018.accuracy * 100) }}%</dd></div>
+      <div><dt>Macro-F1</dt><dd>{{ '%.3f' % e.isic2018.macro_f1 }}</dd></div>
+      <div><dt>Balanced accuracy</dt><dd>{{ '%.3f' % e.isic2018.balanced_accuracy }}</dd></div>
+      <div><dt>Melanomas flagged</dt><dd>{{ '%.1f' % (e.risk_flag.melanoma_flagged * 100) }}%</dd></div>
+    </dl>
+    <p class="note">Ensemble of three models, measured on {{ card.eval_sets.isic2018 }}</p>
+    <details class="def">
+      <summary>What these figures mean</summary>
+      <p><b>Accuracy</b>: the share of images given the correct lesion type. It looks good partly because 60% of images
+      are ordinary moles. <b>Balanced accuracy</b>: the average recall over the seven classes, so rare types count
+      equally. <b>Macro-F1</b>: the average over classes of the harmonic mean of precision and recall; it punishes
+      neglecting rare classes. <b>Melanomas flagged</b>: how often the risk flag fires on a real melanoma
+      (a separate rule on top of the classifier: {{ e.risk_flag.rule }}). On the same images it also flags
+      {{ '%.0f' % (e.risk_flag.nevus_flagged * 100) }}% of ordinary moles.</p>
+    </details>
+  </div>
+</section>
 
 {% if e.calibration %}
 {% set c = e.calibration.isic2018 %}
-<h2>What the confidence percentage means</h2>
-<p>The percentage on the results page is calibrated: it was adjusted (one number, fitted on validation images only,
-never on the test set) so that stated confidence matches how often the model is actually right. Before calibration the
-models were too timid.</p>
-<div class="scroll"><table>
-  <thead><tr><th>On the independent ISIC 2018 images</th><th>Average stated confidence</th><th>Actual accuracy</th><th>Calibration error (ECE)</th></tr></thead>
-  <tbody>
-  <tr><td>Before calibration</td><td>{{ '%.1f' % (c.raw.mean_confidence * 100) }}%</td><td>{{ '%.1f' % (c.accuracy * 100) }}%</td><td>{{ '%.3f' % c.raw.ece }}</td></tr>
-  <tr class="total"><td>Shown in the app</td><td>{{ '%.1f' % (c.calibrated.mean_confidence * 100) }}%</td><td>{{ '%.1f' % (c.accuracy * 100) }}%</td><td>{{ '%.3f' % c.calibrated.ece }}</td></tr>
-  </tbody>
-</table></div>
-{% if e.reliability %}
-<h3>When the app shows a percentage, how often is it right?</h3>
-<div class="scroll"><table>
-  <thead><tr><th>Percentage shown</th><th>Images</th><th>Actually correct</th></tr></thead>
-  <tbody>
-  {% for b in e.reliability %}
-  <tr><td>{{ '%.0f' % (b.low * 100) }}% to {{ '%.0f' % (b.high * 100) }}%</td><td>{{ b.n }}</td><td>{{ '%.0f' % (b.accuracy * 100) }}%</td></tr>
-  {% endfor %}
-  </tbody>
-</table></div>
-{% set cn = e.confident_nevus %}
-<p><b>A high percentage is not safety.</b> Among the {{ cn.n }} images the app called a mole ("melanocytic nevus") with
-90% or more shown confidence, {{ cn.n_melanoma }} were actually melanomas ({{ '%.1f' % (cn.share_melanoma * 100) }}%).
-That is {{ '%.0f' % (cn.melanomas_in_group * 100) }}% of all {{ cn.n_melanoma_total }} melanomas in the test set,
-which the app presented as confidently benign.</p>
+<section aria-labelledby="cal-h">
+  <div class="wrap">
+    <h2 id="cal-h">What the confidence percentage means</h2>
+    <div class="prose"><p>The percentage on the results page is calibrated: one number, fitted on validation images only and never on
+    the test set, adjusts it so that stated confidence matches how often the model is right. Before calibration the
+    models were too timid.</p></div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>On the ISIC 2018 test images</th><th>Average stated confidence</th><th>Actual accuracy</th><th>Calibration error (ECE)</th></tr></thead>
+      <tbody>
+      <tr><td>Before calibration</td><td>{{ '%.1f' % (c.raw.mean_confidence * 100) }}%</td><td>{{ '%.1f' % (c.accuracy * 100) }}%</td><td>{{ '%.3f' % c.raw.ece }}</td></tr>
+      <tr class="total"><td>Shown in the app</td><td>{{ '%.1f' % (c.calibrated.mean_confidence * 100) }}%</td><td>{{ '%.1f' % (c.accuracy * 100) }}%</td><td>{{ '%.3f' % c.calibrated.ece }}</td></tr>
+      </tbody>
+    </table></div>
+    {% if e.reliability %}
+    <h3>When the app shows a percentage, how often is it right?</h3>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Percentage shown</th><th>Images</th><th>Actually correct</th></tr></thead>
+      <tbody>
+      {% for b in e.reliability %}
+      <tr><td>{{ '%.0f' % (b.low * 100) }}% to {{ '%.0f' % (b.high * 100) }}%</td><td>{{ b.n }}</td><td>{{ '%.0f' % (b.accuracy * 100) }}%</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% set cn = e.confident_nevus %}
+    <div class="prose" style="margin-top:var(--s-5)"><p><b>A high percentage is not safety.</b> Among the {{ cn.n }} images the app called a mole with
+    90% or more shown confidence, {{ cn.n_melanoma }} were melanomas ({{ '%.1f' % (cn.share_melanoma * 100) }}%).
+    That is {{ '%.0f' % (cn.melanomas_in_group * 100) }}% of all {{ cn.n_melanoma_total }} melanomas in the test set,
+    presented as confidently benign.</p></div>
+    {% endif %}
+    <p class="note">Calibration does not make the model more accurate and does not change which type is on top. A high
+    percentage means "the model is sure", not "this is correct", and the melanoma risk flag is a separate rule defined
+    on the uncalibrated probabilities. {{ card.inference.calibration }}.</p>
+  </div>
+</section>
 {% endif %}
-<p><small>Calibration does not make the model more accurate and does not change which type is on top. A high percentage
-still means "the model is sure", not "this is correct": confidently wrong answers exist, and the melanoma risk flag
-is a separate rule defined on the uncalibrated probabilities. {{ card.inference.calibration }}.</small></p>
-{% endif %}
 
-<h2>Models</h2>
-<div class="scroll"><table>
-  <thead><tr><th>Model</th><th>Params</th><th>ISIC 2018 acc.</th><th>ISIC 2018 macro-F1</th><th>Held-out acc.</th><th>Held-out macro-F1</th><th>Training</th></tr></thead>
-  <tbody>
-  {% for m in card.models %}
-  <tr><td>{{ m.arch }}</td><td>{{ m.params_millions }} M</td>
-      <td>{{ '%.1f' % (m.isic2018.accuracy * 100) }}%</td><td>{{ '%.3f' % m.isic2018.macro_f1 }}</td>
-      <td>{{ '%.1f' % (m.holdout.accuracy * 100) }}%</td><td>{{ '%.3f' % m.holdout.macro_f1 }}</td>
-      <td>{% if m.training %}{{ m.training.epochs_run }} epochs, about {{ m.training.minutes }} min{% else %}n/a{% endif %}</td></tr>
-  {% endfor %}
-  <tr class="total"><td>Ensemble (average)</td><td>-</td>
-      <td>{{ '%.1f' % (e.isic2018.accuracy * 100) }}%</td><td>{{ '%.3f' % e.isic2018.macro_f1 }}</td>
-      <td>{{ '%.1f' % (e.holdout.accuracy * 100) }}%</td><td>{{ '%.3f' % e.holdout.macro_f1 }}</td><td>-</td></tr>
-  </tbody>
-</table></div>
-<p><small>Held-out: {{ card.eval_sets.holdout }}</small></p>
+<section aria-labelledby="models-h">
+  <div class="wrap">
+    <h2 id="models-h">The three models</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Model</th><th>Weights</th><th>ISIC 2018 acc.</th><th>ISIC 2018 macro-F1</th><th>Held-out acc.</th><th>Held-out macro-F1</th><th>Training</th></tr></thead>
+      <tbody>
+      {% for m in card.models %}
+      <tr><td>{{ m.arch }}</td><td>{{ m.params_millions }} M</td>
+          <td>{{ '%.1f' % (m.isic2018.accuracy * 100) }}%</td><td>{{ '%.3f' % m.isic2018.macro_f1 }}</td>
+          <td>{{ '%.1f' % (m.holdout.accuracy * 100) }}%</td><td>{{ '%.3f' % m.holdout.macro_f1 }}</td>
+          <td>{% if m.training %}{{ m.training.epochs_run }} epochs, about {{ m.training.minutes }} min{% else %}n/a{% endif %}</td></tr>
+      {% endfor %}
+      <tr class="total"><td>Ensemble (average)</td><td>-</td>
+          <td>{{ '%.1f' % (e.isic2018.accuracy * 100) }}%</td><td>{{ '%.3f' % e.isic2018.macro_f1 }}</td>
+          <td>{{ '%.1f' % (e.holdout.accuracy * 100) }}%</td><td>{{ '%.3f' % e.holdout.macro_f1 }}</td><td>-</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Held-out: {{ card.eval_sets.holdout }}</p>
+  </div>
+</section>
 
-<h2>Per lesion type (ensemble, ISIC 2018)</h2>
-<div class="scroll"><table>
-  <thead><tr><th>Type</th><th>Precision</th><th>Recall</th><th>F1</th><th>Images</th></tr></thead>
-  <tbody>
-  {% for code, c in e.isic2018.per_class.items() %}
-  <tr><td>{{ c.name }}</td><td>{{ '%.2f' % c.precision }}</td><td>{{ '%.2f' % c.recall }}</td><td>{{ '%.2f' % c['f1-score'] }}</td><td>{{ c.support }}</td></tr>
-  {% endfor %}
-  </tbody>
-</table></div>
+<section aria-labelledby="types-h">
+  <div class="wrap">
+    <h2 id="types-h">Per lesion type</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Type</th><th>Precision</th><th>Recall</th><th>F1</th><th>Images</th></tr></thead>
+      <tbody>
+      {% for code, c in e.isic2018.per_class.items() %}
+      <tr><td>{{ c.name }}</td><td>{{ '%.2f' % c.precision }}</td><td>{{ '%.2f' % c.recall }}</td><td>{{ '%.2f' % c['f1-score'] }}</td><td>{{ c.support }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
 
-<h2>Confusion matrix (ensemble, ISIC 2018)</h2>
-<p><small>Rows are the true type, columns the model's answer. Darker cells hold more images.</small></p>
-{% set codes = card.classes.keys() | list %}
-<div class="scroll"><table class="cm">
-  <thead><tr><th></th>{% for c in codes %}<th>{{ c }}</th>{% endfor %}</tr></thead>
-  <tbody>
-  {% for row in e.isic2018.confusion_matrix %}
-  {% set total = row | sum %}{% set ri = loop.index0 %}
-  <tr><th>{{ codes[ri] }}</th>
-    {% for v in row %}<td style="--a: {{ '%.3f' % ((v / total) if total else 0) }}" class="{{ 'diag' if loop.index0 == ri else '' }}">{{ v }}</td>{% endfor %}</tr>
-  {% endfor %}
-  </tbody>
-</table></div>
+    <h3>Confusion matrix</h3>
+    <p class="note">Rows are the true type, columns the model's answer. Darker cells hold a larger share of the row.</p>
+    {% set codes = card.classes.keys() | list %}
+    <div class="table-scroll"><table class="cm">
+      <thead><tr><th></th>{% for c in codes %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for row in e.isic2018.confusion_matrix %}
+      {% set total = row | sum %}{% set ri = loop.index0 %}
+      <tr><th>{{ codes[ri] }}</th>
+        {% for v in row %}<td style="--a: {{ '%.3f' % ((v / total) if total else 0) }}" class="{{ 'diag' if loop.index0 == ri else '' }}">{{ v }}</td>{% endfor %}</tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+</section>
 
-<h2>Hardware and software</h2>
-<div class="scroll"><table>
-  <tbody>
-  <tr><th>GPU</th><td>{{ card.hardware.gpu }}{% if card.hardware.gpu_memory %} ({{ card.hardware.gpu_memory }}){% endif %}</td></tr>
-  <tr><th>CPU</th><td>{{ card.hardware.cpu }} ({{ card.hardware.logical_cpus }} logical cores)</td></tr>
-  <tr><th>Memory</th><td>{{ card.hardware.ram_gb }} GB</td></tr>
-  <tr><th>OS</th><td>{{ card.hardware.os }}</td></tr>
-  <tr><th>Software</th><td>Python {{ card.software.python }}, PyTorch {{ card.software.pytorch }} (CUDA {{ card.software.cuda }}), timm {{ card.software.timm }}, torchvision {{ card.software.torchvision }}</td></tr>
-  </tbody>
-</table></div>
+<section aria-labelledby="hw-h">
+  <div class="wrap">
+    <h2 id="hw-h">Hardware, software and training setup</h2>
+    <div class="table-scroll"><table>
+      <tbody>
+      <tr><th>GPU</th><td>{{ card.hardware.gpu }}{% if card.hardware.gpu_memory %} ({{ card.hardware.gpu_memory }}){% endif %}</td></tr>
+      <tr><th>CPU</th><td>{{ card.hardware.cpu }} ({{ card.hardware.logical_cpus }} logical cores)</td></tr>
+      <tr><th>Memory</th><td>{{ card.hardware.ram_gb }} GB</td></tr>
+      <tr><th>OS</th><td>{{ card.hardware.os }}</td></tr>
+      <tr><th>Software</th><td>Python {{ card.software.python }}, PyTorch {{ card.software.pytorch }} (CUDA {{ card.software.cuda }}), timm {{ card.software.timm }}, torchvision {{ card.software.torchvision }}</td></tr>
+      {% for k, v in card.training.items() %}<tr><th>{{ k.replace('_', ' ') | capitalize }}</th><td>{{ v }}</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+</section>
 
-<h2>Training setup</h2>
-<div class="scroll"><table>
-  <tbody>
-  {% for k, v in card.training.items() %}<tr><th>{{ k.replace('_', ' ') | capitalize }}</th><td>{{ v }}</td></tr>{% endfor %}
-  </tbody>
-</table></div>
-
-<h2>Limitations</h2>
-<ul>
-  <li>Trained on dermoscopy images, not phone photos. Results on phone photos are expected to be worse.</li>
-  <li>The training data skews toward lighter skin tones and a few clinics; fairness across skin tones has not been measured.</li>
-  <li>Melanoma is the weak spot: the single most likely answer is melanoma for only about two thirds of true melanomas; the risk flag recovers more, at the cost of false alarms.</li>
-  <li>Probabilities are model scores, not clinical risk. Predictions are not a diagnosis.</li>
-  <li>Figures were generated on {{ card.generated }} from the shipped checkpoints.</li>
-</ul>
+<section aria-labelledby="lim-h">
+  <div class="wrap">
+    <h2 id="lim-h">Limitations</h2>
+    <div class="prose"><ul>
+      <li>Trained on dermoscopy images, not phone photos. Results on phone photos are expected to be worse.</li>
+      <li>The training data skews toward lighter skin tones and a few clinics; fairness across skin tones has not been measured.</li>
+      <li>Melanoma is the weak spot: the single most likely answer is melanoma for only about two thirds of true melanomas; the risk flag recovers more, at the cost of false alarms.</li>
+      <li>Probabilities are model scores, not clinical risk. Predictions are not a diagnosis.</li>
+      <li>Figures were generated on {{ card.generated }} from the shipped checkpoints.</li>
+    </ul></div>
+    <div class="next-link">
+      <p>The data, the models, the fine-tuning recipe, the speed work and every library used, with the steps that got the score from 0.60 to 0.81.</p>
+      <a class="btn btn--secondary" href="{{ url_for('build') }}">See how it was built<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+    </div>
+  </div>
+</section>
 {% endif %}
 {% endblock %}

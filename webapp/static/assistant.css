@@ -1,31 +1,6 @@
 /* Guided Clinical Screening Assistant Styles */
 
-.mode-tabs {
-  display: flex;
-  gap: 12px;
-  justify-content: center;
-  margin: 10px 0 28px;
-}
-
-.mode-tabs .tab-btn {
-  padding: 10px 20px;
-  border: 1px solid var(--text);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text);
-  font: 600 15px inherit;
-  cursor: pointer;
-  transition: all .15s ease;
-}
-
-.mode-tabs .tab-btn:hover {
-  background: rgba(0, 0, 0, .05);
-}
-
-.mode-tabs .tab-btn.active {
-  background: var(--text);
-  color: var(--bg);
-}
+/* The Quick / Guided mode switch is styled in style.css. */
 
 /* Chat container */
 .assistant-container {
@@ -247,5 +222,4 @@
 @media (max-width: 760px) {
   .assistant-panel { padding: 16px; }
   .msg-bubble { max-width: 95%; font-size: 14.5px; }
-  .mode-tabs { flex-direction: column; }
 }

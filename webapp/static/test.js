@@ -47,10 +47,10 @@ function render(d) {
   $("cam-note").hidden = true;
   $("pred").textContent = d.info ? d.info.title : top.name;
   $("conf").textContent = Math.round(top.probability * 100) + "%";
-  $("risk").textContent = { low: "not flagged", elevated: "review advised", high: "see a doctor" }[d.risk] || d.risk;
+  $("risk").textContent = { low: "Not flagged", elevated: "Review advised", high: "See a doctor" }[d.risk] || d.risk;
   $("risk").className = "risk " + (d.risk === "low" ? "elevated" : d.risk);  // never styled as "all clear" green
   $("explanation").textContent = d.explanation;
-  $("about-title").textContent = "More About " + (d.info ? d.info.title : top.name);
+  $("about-title").textContent = "About " + (d.info ? d.info.title : top.name).toLowerCase().replace(/^./, (c) => c.toUpperCase());
   $("about-text").textContent = d.info ? d.info.summary : "";
   $("bars").replaceChildren(...d.predictions.slice(0, 3).map((p) => {
     const pct = (p.probability * 100).toFixed(1);
@@ -70,29 +70,68 @@ function render(d) {
     `(${Math.round(top.probability * 100)}% confidence), flag: ${$("risk").textContent}. Not a diagnosis; not reassurance.`;
 }
 
+// Progress: the upload is measured (0-40%); the server work cannot be measured from here, so the bar
+// then runs as an indeterminate stripe with the step that is running, and fills when the answer lands.
+function setRun(state, pct, label) {
+  const run = $("run"), track = $("run-track"), bar = $("run-bar");
+  if (!run) return;
+  run.hidden = state === "off";
+  run.classList.toggle("is-busy", state === "busy");
+  if (pct == null) track.removeAttribute("aria-valuenow");
+  else { track.setAttribute("aria-valuenow", String(Math.round(pct))); bar.style.width = pct + "%"; }
+  if (label) $("run-label").textContent = label;
+}
+
+function postImage(body) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/predict");
+    xhr.responseType = "json";
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) setRun("on", (e.loaded / e.total) * 40, "Sending the photo");
+    };
+    xhr.upload.onload = () => {
+      setRun("busy", null, "Checking the photo is in scope");
+      // the scope gate is quick; the three models take nearly all the time (0.1 s on a GPU, ~7 s on 2 CPU
+      // threads), and the flag rule takes microseconds, so the last label stays until the answer lands
+      xhr._t1 = setTimeout(() => setRun("busy", null, "Three models looking eight ways"), 500);
+      xhr._t2 = setTimeout(() => setRun("busy", null, "Three models looking eight ways. On the free server this takes about 10 seconds"), 4000);
+    };
+    xhr.onload = () => {
+      clearTimeout(xhr._t1); clearTimeout(xhr._t2);
+      const d = xhr.response || {};
+      if (xhr.status >= 200 && xhr.status < 300) resolve(d);
+      else reject(new Error(d.error || "Request failed"));
+    };
+    xhr.onerror = () => { clearTimeout(xhr._t1); clearTimeout(xhr._t2); reject(new Error("The server could not be reached. Check your connection and try again.")); };
+    xhr.send(body);
+  });
+}
+
 $("go").addEventListener("click", async () => {
   if (!current) return;
-  $("go").disabled = true; $("go").textContent = "Analysing...";
+  $("go").disabled = true; $("go").textContent = "Checking the photo...";
   $("error").textContent = "";
+  setRun("on", 0, "Sending the photo");
   const body = new FormData();
   body.append("image", current);
   try {
-    const r = await fetch("/api/predict", { method: "POST", body });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || "Request failed");
+    const d = await postImage(body);
+    setRun("on", 100, "Done");
     render(d);
     show("result");
   } catch (err) {
     $("error").textContent = err.message;
   }
-  $("go").disabled = false; $("go").textContent = "Get Results";
+  setRun("off");
+  $("go").disabled = false; $("go").textContent = "Check this photo";
 });
 
 $("back").addEventListener("click", () => show("upload"));
 $("share").addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText(lastSummary); $("share").textContent = "Copied!"; }
+  try { await navigator.clipboard.writeText(lastSummary); $("share").textContent = "Summary copied"; }
   catch { window.prompt("Copy your results summary:", lastSummary); }
-  setTimeout(() => ($("share").textContent = "Share Results"), 1800);
+  setTimeout(() => ($("share").textContent = "Copy a summary"), 1800);
 });
 
 const askForm = $("ask-form");

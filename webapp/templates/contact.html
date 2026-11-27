@@ -1,9 +1,18 @@
 {% extends "base.html" %}
-{% block title %}Contact Us{% endblock %}
+{% block title %}Contact: Skin Cancer Awareness{% endblock %}
+{% block description %}Questions, bugs or feedback about the skin-spot screening research project go to its GitHub issues.{% endblock %}
 {% block content %}
-<h1>Contact Us</h1>
-<p class="lead">Questions or feedback about this project? Open an issue on the project's
-<a href="https://github.com/Atharva7887/Skin-disease-detection-system-with-AI/issues">GitHub repository</a>.</p>
-<p class="callout">If you are worried about a skin change, do not wait for a tool: book an appointment with a
-dermatologist or your doctor. In an emergency, contact local emergency services.</p>
+<section aria-labelledby="contact-h">
+  <div class="wrap">
+    <div class="doc-head">
+      <h1 id="contact-h">Contact the project</h1>
+      <p class="t-lead">Questions, bugs and feedback go to the project's GitHub issues, where every reply stays public.</p>
+    </div>
+    <div class="next-link" style="border-top:0;padding-top:0;margin-top:var(--s-7)">
+      <a class="btn btn--secondary" href="https://github.com/Atharva7887/Skin-disease-detection-system-with-AI/issues">Open a GitHub issue</a>
+    </div>
+    <p class="callout" style="margin-top:var(--s-7)"><strong>Worried about a skin change?</strong> Do not wait for a tool: book an appointment with a
+    dermatologist or your doctor. In an emergency, contact local emergency services.</p>
+  </div>
+</section>
 {% endblock %}

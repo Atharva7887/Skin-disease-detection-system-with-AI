@@ -9,3 +9,6 @@ uploads/
 *.h5
 .env
 logs/
+dist/
+.taste-skill/
+webapp/.taste-skill/

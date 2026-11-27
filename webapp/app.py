@@ -35,8 +35,16 @@ CALIBRATION_FILE = Path(__file__).with_name("calibration.json")
 CARD_FILE = Path(__file__).with_name("model_card.json")
 
 
+OOD_FILE = Path(__file__).with_name("ood_eval.json")
+BENCH_FILE = Path(__file__).with_name("benchmark.json")
+
+
+def load_json(path: Path) -> dict | None:
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
 def load_card() -> dict | None:
-    return json.loads(CARD_FILE.read_text(encoding="utf-8")) if CARD_FILE.is_file() else None
+    return load_json(CARD_FILE)
 
 
 def performance_note(card: dict | None) -> str:
@@ -126,7 +134,12 @@ def create_app(predict=None, model_path: str | None = None, llm=None,
 
     @app.get("/")
     def home():
-        return page("home.html")
+        return page("home.html", card=load_card(), ood=load_json(OOD_FILE), bench=load_json(BENCH_FILE),
+                    out_of_scope=OUT_OF_SCOPE_MESSAGE)
+
+    @app.get("/build")
+    def build():
+        return page("build.html", card=load_card(), ood=load_json(OOD_FILE), bench=load_json(BENCH_FILE))
 
     @app.get("/test")
     def take_test():
