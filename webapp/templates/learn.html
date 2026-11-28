@@ -28,6 +28,7 @@
 <section id="guided" aria-labelledby="guided-h">
   <div class="wrap">
     <h2 id="guided-h">Guided check with questions</h2>
+    {% if static_site %}<p class="t-lead measure">This check needs the Python server, so it runs only when the app is started from the GitHub code; this site runs the quick photo check in your browser.</p>{% endif %}
     <div class="flow" role="list" aria-label="Guided check, step by step">
       <div class="node" role="listitem"><h3>Consent</h3><p>What happens to your answers and photo, shown before anything is collected.</p></div>
       <div class="node" role="listitem"><h3>Six questions</h3><p>How long, any change, symptoms, where on the body, age range, history. Each can be skipped.</p></div>

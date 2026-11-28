@@ -1,0 +1,338 @@
+<!doctype html><html lang="en" data-type="software" data-radius="soft" data-ground="sand" data-buttons="tonal" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Accuracy: Skin Cancer Awareness</title>
+<meta name="description" content="Accuracy, calibration, per-type results and the confusion matrix of the three-model ensemble, measured on 1,511 independent test images.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Accuracy: Skin Cancer Awareness">
+<meta property="og:description" content="Accuracy, calibration, per-type results and the confusion matrix of the three-model ensemble, measured on 1,511 independent test images.">
+<meta property="og:image" content="/static/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#f3f1ec">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/assets/system.css">
+<link rel="stylesheet" href="/static/assets/ui/cards.css">
+<link rel="stylesheet" href="/static/assets/motion/motion.css">
+<link rel="stylesheet" href="/static/assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="/static/assets/layout/layout.css">
+<link rel="stylesheet" href="/static/assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #f3f1ec; --p-surface: #e6e2d9; --p-ink: #1d2530; --p-muted: #5a6270;
+  --p-accent: #2c5877; --p-accent-ink: #ffffff; --p-action: #2c5877; --p-action-ink: #ffffff;
+  --p-inv-bg: #1d2530; --p-inv-surface: #29313b; --p-inv-ink: #f3f1ec; --p-inv-muted: #9a9d9f;
+  --p-inv-accent: #f3f1ec; --p-inv-accent-ink: #1d2530; --p-inv-action: #f3f1ec; --p-inv-action-ink: #1d2530;
+  --font-display: "Host Grotesk", system-ui, sans-serif;
+  --font-text: "Host Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.04em;
+}
+</style>
+<link rel="stylesheet" href="/static/assets/diagrams/diagram.css">
+<link rel="stylesheet" href="/static/site.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="/static/assets/backgrounds/backgrounds.js"></script>
+
+</head>
+<body class="page">
+
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="/"><span class="mark" data-mark="arc" aria-hidden="true"></span>Skin Cancer Awareness</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item">
+        <a class="nav__link" href="/learn">Pipeline <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">Two ways to check</p>
+              <a href="/learn#quick">Quick photo check<span>One photo, one result</span></a>
+              <a href="/learn#guided">Guided check<span>Six questions, then the photo</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">Under the hood</p>
+              <a href="/technical">Accuracy<span>Every number from the test set</span></a>
+              <a href="/build">Build log<span>Data, models, training, speed</span></a>
+            </div>
+            <a class="menu-card span-3 start-10" href="/test">
+              <div class="panel"><img class="frame__img" src="/static/samples/sample4.jpg" alt="Dermoscopy photo of a pink, scar-like skin lesion"></div>
+              <span class="t-card">Try a sample photo</span>
+              <span class="t-small muted">Four dermoscopy photos ready to run</span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="/technical" aria-current="page">Accuracy</a></div>
+      <div class="nav__item"><a class="nav__link" href="/build">Build</a></div>
+      <div class="nav__item"><a class="nav__link" href="/contact">Contact</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="/test">Check a photo</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top" class="doc">
+
+<section aria-labelledby="tech-h">
+  <div class="wrap">
+    <div class="doc-head">
+      <h1 id="tech-h">Accuracy on images it never saw</h1>
+      <p class="t-lead">How well the shipped ensemble performs, how its confidence is calibrated, and where it fails.</p>
+    </div>
+    <p class="callout" style="margin-top:var(--s-7)">This tool is a research prototype and is NOT a medical device. It cannot diagnose skin cancer. Consult a qualified dermatologist. In testing on 1,511 dermoscopy images, this tool did not flag about 10% of melanomas, and flagged about 14% of ordinary moles. A result that is not flagged is not a reassurance.</p>
+  </div>
+</section>
+
+
+
+<section aria-labelledby="head-h">
+  <div class="wrap">
+    <h2 id="head-h">Headline figures</h2>
+    <dl class="figures">
+      <div><dt>Accuracy</dt><dd>87.0%</dd></div>
+      <div><dt>Macro-F1</dt><dd>0.812</dd></div>
+      <div><dt>Balanced accuracy</dt><dd>0.800</dd></div>
+      <div><dt>Melanomas flagged</dt><dd>89.5%</dd></div>
+    </dl>
+    <p class="note">Ensemble of three models, measured on ISIC 2018 Task 3 test set: 1,511 independent dermoscopy images, never used for training or model selection.</p>
+    <details class="def">
+      <summary>What these figures mean</summary>
+      <p><b>Accuracy</b>: the share of images given the correct lesion type. It looks good partly because 60% of images
+      are ordinary moles. <b>Balanced accuracy</b>: the average recall over the seven classes, so rare types count
+      equally. <b>Macro-F1</b>: the average over classes of the harmonic mean of precision and recall; it punishes
+      neglecting rare classes. <b>Melanomas flagged</b>: how often the risk flag fires on a real melanoma
+      (a separate rule on top of the classifier: HIGH if the top class is melanoma / basal cell carcinoma / actinic keratosis, or their combined probability is at least 20%). On the same images it also flags
+      14% of ordinary moles.</p>
+    </details>
+  </div>
+</section>
+
+
+
+<section aria-labelledby="cal-h">
+  <div class="wrap">
+    <h2 id="cal-h">What the confidence percentage means</h2>
+    <div class="prose"><p>The percentage on the results page is calibrated: one number, fitted on validation images only and never on
+    the test set, adjusts it so that stated confidence matches how often the model is right. Before calibration the
+    models were too timid.</p></div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>On the ISIC 2018 test images</th><th>Average stated confidence</th><th>Actual accuracy</th><th>Calibration error (ECE)</th></tr></thead>
+      <tbody>
+      <tr><td>Before calibration</td><td>64.5%</td><td>87.0%</td><td>0.229</td></tr>
+      <tr class="total"><td>Shown in the app</td><td>89.6%</td><td>87.0%</td><td>0.032</td></tr>
+      </tbody>
+    </table></div>
+    
+    <h3>When the app shows a percentage, how often is it right?</h3>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Percentage shown</th><th>Images</th><th>Actually correct</th></tr></thead>
+      <tbody>
+      
+      <tr><td>0% to 50%</td><td>44</td><td>25%</td></tr>
+      
+      <tr><td>50% to 70%</td><td>127</td><td>49%</td></tr>
+      
+      <tr><td>70% to 90%</td><td>248</td><td>75%</td></tr>
+      
+      <tr><td>90% to 97%</td><td>558</td><td>95%</td></tr>
+      
+      <tr><td>97% to 100%</td><td>534</td><td>98%</td></tr>
+      
+      </tbody>
+    </table></div>
+    
+    <div class="prose" style="margin-top:var(--s-5)"><p><b>A high percentage is not safety.</b> Among the 765 images the app called a mole with
+    90% or more shown confidence, 13 were melanomas (1.7%).
+    That is 8% of all 171 melanomas in the test set,
+    presented as confidently benign.</p></div>
+    
+    <p class="note">Calibration does not make the model more accurate and does not change which type is on top. A high
+    percentage means "the model is sure", not "this is correct", and the melanoma risk flag is a separate rule defined
+    on the uncalibrated probabilities. temperature 0.48 fitted on the HAM10000 validation split (1002 images); changes the displayed percentage only, never the predicted class, and never the risk flag (defined on raw probabilities).</p>
+  </div>
+</section>
+
+
+<section aria-labelledby="models-h">
+  <div class="wrap">
+    <h2 id="models-h">The three models</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Model</th><th>Weights</th><th>ISIC 2018 acc.</th><th>ISIC 2018 macro-F1</th><th>Held-out acc.</th><th>Held-out macro-F1</th><th>Training</th></tr></thead>
+      <tbody>
+      
+      <tr><td>convnextv2_tiny.fcmae_ft_in22k_in1k</td><td>27.9 M</td>
+          <td>84.7%</td><td>0.766</td>
+          <td>85.0%</td><td>0.722</td>
+          <td>11 epochs, about 68 min</td></tr>
+      
+      <tr><td>tf_efficientnetv2_s.in21k_ft_in1k</td><td>20.2 M</td>
+          <td>83.3%</td><td>0.732</td>
+          <td>83.0%</td><td>0.739</td>
+          <td>13 epochs, about 17 min</td></tr>
+      
+      <tr><td>maxvit_tiny_tf_224.in1k</td><td>30.4 M</td>
+          <td>85.9%</td><td>0.786</td>
+          <td>85.7%</td><td>0.743</td>
+          <td>15 epochs, about 39 min</td></tr>
+      
+      <tr class="total"><td>Ensemble (average)</td><td>-</td>
+          <td>87.0%</td><td>0.812</td>
+          <td>87.5%</td><td>0.777</td><td>-</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Held-out: HAM10000 test split: 1,002 images from lesions that are not in the training data.</p>
+  </div>
+</section>
+
+<section aria-labelledby="types-h">
+  <div class="wrap">
+    <h2 id="types-h">Per lesion type</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Type</th><th>Precision</th><th>Recall</th><th>F1</th><th>Images</th></tr></thead>
+      <tbody>
+      
+      <tr><td>Actinic keratoses / intraepithelial carcinoma</td><td>0.70</td><td>0.74</td><td>0.72</td><td>43</td></tr>
+      
+      <tr><td>Basal cell carcinoma</td><td>0.84</td><td>0.85</td><td>0.84</td><td>93</td></tr>
+      
+      <tr><td>Benign keratosis-like lesions</td><td>0.86</td><td>0.74</td><td>0.80</td><td>217</td></tr>
+      
+      <tr><td>Dermatofibroma</td><td>0.83</td><td>0.77</td><td>0.80</td><td>44</td></tr>
+      
+      <tr><td>Melanoma</td><td>0.71</td><td>0.65</td><td>0.68</td><td>171</td></tr>
+      
+      <tr><td>Melanocytic nevi</td><td>0.91</td><td>0.95</td><td>0.93</td><td>908</td></tr>
+      
+      <tr><td>Vascular lesions</td><td>0.94</td><td>0.89</td><td>0.91</td><td>35</td></tr>
+      
+      </tbody>
+    </table></div>
+
+    <h3>Confusion matrix</h3>
+    <p class="note">Rows are the true type, columns the model's answer. Darker cells hold a larger share of the row.</p>
+    
+    <div class="table-scroll"><table class="cm">
+      <thead><tr><th></th><th>akiec</th><th>bcc</th><th>bkl</th><th>df</th><th>mel</th><th>nv</th><th>vasc</th></tr></thead>
+      <tbody>
+      
+      
+      <tr><th>akiec</th>
+        <td style="--a: 0.744" class="diag">32</td><td style="--a: 0.023" class="">1</td><td style="--a: 0.047" class="">2</td><td style="--a: 0.000" class="">0</td><td style="--a: 0.163" class="">7</td><td style="--a: 0.023" class="">1</td><td style="--a: 0.000" class="">0</td></tr>
+      
+      
+      <tr><th>bcc</th>
+        <td style="--a: 0.022" class="">2</td><td style="--a: 0.849" class="diag">79</td><td style="--a: 0.022" class="">2</td><td style="--a: 0.022" class="">2</td><td style="--a: 0.043" class="">4</td><td style="--a: 0.043" class="">4</td><td style="--a: 0.000" class="">0</td></tr>
+      
+      
+      <tr><th>bkl</th>
+        <td style="--a: 0.041" class="">9</td><td style="--a: 0.018" class="">4</td><td style="--a: 0.742" class="diag">161</td><td style="--a: 0.005" class="">1</td><td style="--a: 0.083" class="">18</td><td style="--a: 0.111" class="">24</td><td style="--a: 0.000" class="">0</td></tr>
+      
+      
+      <tr><th>df</th>
+        <td style="--a: 0.023" class="">1</td><td style="--a: 0.000" class="">0</td><td style="--a: 0.000" class="">0</td><td style="--a: 0.773" class="diag">34</td><td style="--a: 0.023" class="">1</td><td style="--a: 0.182" class="">8</td><td style="--a: 0.000" class="">0</td></tr>
+      
+      
+      <tr><th>mel</th>
+        <td style="--a: 0.006" class="">1</td><td style="--a: 0.000" class="">0</td><td style="--a: 0.053" class="">9</td><td style="--a: 0.006" class="">1</td><td style="--a: 0.649" class="diag">111</td><td style="--a: 0.275" class="">47</td><td style="--a: 0.012" class="">2</td></tr>
+      
+      
+      <tr><th>nv</th>
+        <td style="--a: 0.001" class="">1</td><td style="--a: 0.010" class="">9</td><td style="--a: 0.015" class="">14</td><td style="--a: 0.002" class="">2</td><td style="--a: 0.017" class="">15</td><td style="--a: 0.955" class="diag">867</td><td style="--a: 0.000" class="">0</td></tr>
+      
+      
+      <tr><th>vasc</th>
+        <td style="--a: 0.000" class="">0</td><td style="--a: 0.029" class="">1</td><td style="--a: 0.000" class="">0</td><td style="--a: 0.029" class="">1</td><td style="--a: 0.000" class="">0</td><td style="--a: 0.057" class="">2</td><td style="--a: 0.886" class="diag">31</td></tr>
+      
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section aria-labelledby="hw-h">
+  <div class="wrap">
+    <h2 id="hw-h">Hardware, software and training setup</h2>
+    <div class="table-scroll"><table>
+      <tbody>
+      <tr><th>GPU</th><td>NVIDIA GeForce RTX 5070 Laptop GPU (8151 MiB)</td></tr>
+      <tr><th>CPU</th><td>Intel(R) Core(TM) Ultra 9 285H (16 logical cores)</td></tr>
+      <tr><th>Memory</th><td>31 GB</td></tr>
+      <tr><th>OS</th><td>Windows 11 (10.0.26200)</td></tr>
+      <tr><th>Software</th><td>Python 3.12.10, PyTorch 2.11.0+cu128 (CUDA 12.8), timm 1.0.30, torchvision 0.26.0+cu128</td></tr>
+      <tr><th>Data</th><td>HAM10000 (8,011 train images after a lesion-level split) + 14,885 ISIC 2019 images (train only); all HAM10000 and ISIC 2018 test images excluded from the extra data</td></tr><tr><th>Input size</th><td>224 x 224</td></tr><tr><th>Optimiser</th><td>AdamW, weight decay 0.01, batch 32, mixed precision</td></tr><tr><th>Schedule</th><td>2 epochs head-only warm-up, then full fine-tuning with cosine decay; learning rate 2e-4 to 3e-4 (head), one third of that for the backbone</td></tr><tr><th>Loss</th><td>cross-entropy, label smoothing 0.1, square-root inverse-frequency class weights</td></tr><tr><th>Augmentation</th><td>random resized crop, horizontal and vertical flips, rotation up to 30 degrees, colour jitter</td></tr><tr><th>Model selection</th><td>best validation macro-F1, early stopping (patience 5 to 6)</td></tr><tr><th>Pretraining</th><td>ImageNet-pretrained backbones (ConvNeXt-V2 and EfficientNetV2-S: ImageNet-22k then 1k / 21k then 1k; MaxViT-tiny: ImageNet-1k)</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section aria-labelledby="lim-h">
+  <div class="wrap">
+    <h2 id="lim-h">Limitations</h2>
+    <div class="prose"><ul>
+      <li>Trained on dermoscopy images, not phone photos. Results on phone photos are expected to be worse.</li>
+      <li>The training data skews toward lighter skin tones and a few clinics; fairness across skin tones has not been measured.</li>
+      <li>Melanoma is the weak spot: the single most likely answer is melanoma for only about two thirds of true melanomas; the risk flag recovers more, at the cost of false alarms.</li>
+      <li>Probabilities are model scores, not clinical risk. Predictions are not a diagnosis.</li>
+      <li>Figures were generated on 2026-10-11 from the shipped checkpoints.</li>
+    </ul></div>
+    <div class="next-link">
+      <p>The data, the models, the fine-tuning recipe, the speed work and every library used, with the steps that got the score from 0.60 to 0.81.</p>
+      <a class="btn btn--secondary" href="/build">See how it was built<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+    </div>
+  </div>
+</section>
+
+
+</main>
+
+
+<footer class="footer footer--dark ground-inverse site-footer" id="contact-links">
+  <div class="wrap">
+    <div class="closing__links">
+  <div class="grid">
+    <div class="span-6 stack-4">
+      <a class="footer__mark nav__logo" href="/"><span class="mark" data-mark="arc" aria-hidden="true"></span>Skin Cancer Awareness</a>
+      <p class="footer__lede measure">This tool is a research prototype and is NOT a medical device. It cannot diagnose skin cancer. Consult a qualified dermatologist.</p>
+    </div>
+    <div class="span-3 start-7 footer__col"><h3>Tool</h3><ul>
+      <li><a href="/test">Check a photo</a></li>
+      <li><a href="/learn">Pipeline</a></li>
+      <li><a href="/technical">Accuracy</a></li>
+      <li><a href="/build">Build log</a></li>
+    </ul></div>
+    <div class="span-3 footer__col"><h3>Project</h3><ul>
+      <li><a href="https://github.com/Atharva7887/Skin-disease-detection-system-with-AI">Source on GitHub</a></li>
+      <li><a href="https://github.com/Atharva7887/Skin-disease-detection-system-with-AI/issues">Report an issue</a></li>
+      <li><a href="/contact">Contact</a></li>
+    </ul></div>
+  </div>
+  <div class="footer__legal"><span>&copy; 2026 Skin Cancer Awareness, a research project. Not a medical device.</span></div>
+</div>
+  </div>
+</footer>
+
+
+
+<nav class="actionbar" aria-label="Quick actions">
+  <a class="btn btn--primary" href="/test">Check a photo</a>
+</nav>
+
+<script type="module" src="/static/assets/system.js"></script>
+<script type="module" src="/static/assets/motion/motion.js"></script>
+<script type="module" src="/static/assets/layout/layout.js"></script>
+<script type="module" src="/static/assets/diagrams/mount.js"></script>
+
+</body>
+</html>

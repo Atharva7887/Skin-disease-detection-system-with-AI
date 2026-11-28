@@ -108,15 +108,26 @@ function postImage(body) {
   });
 }
 
+// Static site: the models run in this browser (static/browser/screen.js). The download is measured (0-70%);
+// the model step is not measurable, so the bar runs as the indeterminate stripe with its stage.
+function runLocal(file) {
+  const mb = (n) => Math.round(n / 1e6);
+  return window.LocalScreen.predict(file, (stage, frac, total) => {
+    if (stage === "download") setRun("on", frac * 70, `Downloading the models, once: ${mb(frac * total)} of ${mb(total)} MB`);
+    else if (stage === "scope") setRun("busy", null, "Checking the photo is in scope");
+    else if (stage === "models") setRun("busy", null, "Three models looking eight ways, in your browser");
+  });
+}
+
 $("go").addEventListener("click", async () => {
   if (!current) return;
   $("go").disabled = true; $("go").textContent = "Checking the photo...";
   $("error").textContent = "";
-  setRun("on", 0, "Sending the photo");
+  setRun("on", 0, window.LocalScreen ? "Preparing" : "Sending the photo");
   const body = new FormData();
   body.append("image", current);
   try {
-    const d = await postImage(body);
+    const d = window.LocalScreen ? await runLocal(current) : await postImage(body);
     setRun("on", 100, "Done");
     render(d);
     show("result");

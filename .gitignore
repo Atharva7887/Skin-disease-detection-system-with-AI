@@ -12,3 +12,10 @@ logs/
 dist/
 .taste-skill/
 webapp/.taste-skill/
+
+# static site: only the int8 browser models are published
+site/static/models/*.fp32.onnx
+site/static/models/*.*.onnx
+# ...but publish the static site's browser models (the training checkpoints stay ignored)
+!site/static/models/
+site/static/models/*.*.onnx

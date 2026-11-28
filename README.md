@@ -31,7 +31,7 @@ photo on a laptop GPU.
 | Out-of-scope photos | Any image got a prediction | kNN scope gate on the three models' features refuses screenshots, noise and flat images before classifying |
 | Speed | 409 ms model time per photo (GPU) | 81 ms: the 8 views of each model run as one batch, with identical outputs |
 | Web UI | Generic template | Rebuilt UI: home, photo check with a progress bar, guided check, accuracy page and a [build explainer](webapp/templates/build.html) page |
-| Deployment | – | Docker image, plus Google Cloud Run deployment ([`deploy/cloudrun`](deploy/cloudrun)) |
+| Deployment | – | Free static site on Netlify with the three models running **in the visitor's browser** (onnxruntime-web; the photo never leaves the device), plus Docker / Cloud Run for the full app |
 
 ## Setup
 
@@ -94,7 +94,27 @@ Set `ANTHROPIC_API_KEY` (model via `EXPLAIN_MODEL`, default `claude-sonnet-5-5`)
 Without a key both are off and nothing is sent anywhere. The image is never sent to an LLM, only
 class names and probabilities, and the prompts forbid diagnosing or reassuring.
 
-### Deploy (Google Cloud Run, CPU)
+### Deploy for free: models in the browser (Netlify)
+
+No server is needed for the quick photo check: `scripts/export_onnx.py` exports the three models to ONNX and
+`scripts/build_static_site.py` renders the pages into `site/`, which Netlify publishes as it is
+([`netlify.toml`](netlify.toml)). [`static/browser/screen.js`](webapp/static/browser/screen.js) runs the same
+pipeline as `/api/predict` in the browser with onnxruntime-web: Pillow-identical resizing, the 8-view TTA, the
+scope gate, calibration and the same written flag rule. The photo never leaves the visitor's device.
+
+* **Model size.** Weights are stored as float16 and cast back to float32 when the model loads, so the maths stays
+  float32: 158 MB instead of 315 MB (plus 15 MB for the scope gate), downloaded once and then cached.
+  int8 quantisation (82 MB) was tried and dropped: it changed the risk flag on 6.7% of photos and ran about 2x
+  slower on CPU (12 s vs 5 s per photo).
+* **Agreement with the Python app.** On 150 HAM10000 validation photos the published models gave the same top class,
+  the same flag and the same scope-gate decision as PyTorch on every photo (largest probability difference 0.0004;
+  [`site/static/models/export_report.json`](site/static/models/export_report.json)). The full browser pipeline
+  matched the Python app on 12 test images (4 samples, 6 validation photos, 2 that must be refused): same class,
+  flag and refusals, probabilities within 0.0014.
+* **Speed.** About 2-3 s per photo in Chrome on a laptop (4 threads), after the one-time download.
+* The guided check and the question box need the Python server, so the static site leaves them out.
+
+### Deploy the full app (Google Cloud Run, CPU)
 
 No database and no GPU are needed: sessions and photos live in process memory, and the models run on
 CPU (about 7 s per photo, see [Speed](#speed)). `scripts/build_deploy.ps1` assembles `dist/cloudrun`
@@ -287,6 +307,7 @@ skinlesion/   config, data, model, metadata, evaluate, predict (ensemble), triag
 scripts/      downloader, training queues, calibration, model card, benchmark, build_deploy.ps1
 webapp/       Flask app, templates, static UI (design-system kit in static/assets)
 deploy/       Cloud Run and Hugging Face Space Dockerfiles
+site/         the free static site Netlify publishes (built by scripts/build_static_site.py)
 results/      training-experiment metrics and speed benchmarks
 train.py      training CLI (resumable)
 eval_external.py   evaluate a checkpoint on the held-out split or an independent set

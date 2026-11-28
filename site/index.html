@@ -1,0 +1,280 @@
+<!doctype html><html lang="en" data-type="software" data-radius="soft" data-ground="sand" data-buttons="tonal" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Skin Cancer Awareness: photo screening research tool</title>
+<meta name="description" content="A research prototype that compares a close-up skin-spot photo with seven lesion types and says when a clinician should look.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Skin Cancer Awareness: photo screening research tool">
+<meta property="og:description" content="A research prototype that compares a close-up skin-spot photo with seven lesion types and says when a clinician should look.">
+<meta property="og:image" content="/static/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#f3f1ec">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/assets/system.css">
+<link rel="stylesheet" href="/static/assets/ui/cards.css">
+<link rel="stylesheet" href="/static/assets/motion/motion.css">
+<link rel="stylesheet" href="/static/assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="/static/assets/layout/layout.css">
+<link rel="stylesheet" href="/static/assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #f3f1ec; --p-surface: #e6e2d9; --p-ink: #1d2530; --p-muted: #5a6270;
+  --p-accent: #2c5877; --p-accent-ink: #ffffff; --p-action: #2c5877; --p-action-ink: #ffffff;
+  --p-inv-bg: #1d2530; --p-inv-surface: #29313b; --p-inv-ink: #f3f1ec; --p-inv-muted: #9a9d9f;
+  --p-inv-accent: #f3f1ec; --p-inv-accent-ink: #1d2530; --p-inv-action: #f3f1ec; --p-inv-action-ink: #1d2530;
+  --font-display: "Host Grotesk", system-ui, sans-serif;
+  --font-text: "Host Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.04em;
+}
+</style>
+<link rel="stylesheet" href="/static/assets/diagrams/diagram.css">
+<link rel="stylesheet" href="/static/site.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="/static/assets/backgrounds/backgrounds.js"></script>
+
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="/static/assets/moments/moments.js">
+<link rel="modulepreload" href="/static/assets/moments/lib.js">
+<link rel="modulepreload" href="/static/assets/moments/line-carries-colour/moment.js">
+
+</head>
+<body class="page page--home">
+
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="/"><span class="mark" data-mark="arc" aria-hidden="true"></span>Skin Cancer Awareness</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item">
+        <a class="nav__link" href="/learn">Pipeline <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">Two ways to check</p>
+              <a href="/learn#quick">Quick photo check<span>One photo, one result</span></a>
+              <a href="/learn#guided">Guided check<span>Six questions, then the photo</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">Under the hood</p>
+              <a href="/technical">Accuracy<span>Every number from the test set</span></a>
+              <a href="/build">Build log<span>Data, models, training, speed</span></a>
+            </div>
+            <a class="menu-card span-3 start-10" href="/test">
+              <div class="panel"><img class="frame__img" src="/static/samples/sample4.jpg" alt="Dermoscopy photo of a pink, scar-like skin lesion"></div>
+              <span class="t-card">Try a sample photo</span>
+              <span class="t-small muted">Four dermoscopy photos ready to run</span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="/technical">Accuracy</a></div>
+      <div class="nav__item"><a class="nav__link" href="/build">Build</a></div>
+      <div class="nav__item"><a class="nav__link" href="/contact">Contact</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="/test">Check a photo</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="hero hero--centred" data-enter aria-labelledby="hero-h">
+  <div class="wrap"><div class="hero-text">
+    <div class="hero__c">
+      <a class="pill" href="/technical"><span>Research prototype</span><span class="muted">Not a medical device</span></a>
+      <h1 id="hero-h">Screening for photos of skin spots</h1>
+      <p class="hero__lead">Three image models compare a close-up photo with seven lesion types, and a fixed rule decides when a clinician should look. On 1,511 unseen test images it flagged 89.5% of melanomas.</p>
+      <div class="btn-row">
+        <a class="btn btn--primary" href="/test">Check a photo</a>
+        <a class="btn btn--secondary" href="/learn">See the pipeline</a>
+      </div>
+    </div>
+    <div class="hero__window" role="img" aria-label="The quick photo check: four sample photos on the left; the selected one is flagged See a doctor, closest match basal cell carcinoma at 86%">
+      <div class="ly-piece app-win" aria-hidden="true">
+        <div class="app-win__bar"><span class="app-win__dots"><i></i><i></i><i></i></span><span><b>Quick photo check</b></span><span class="sp"></span><span>3 models &middot; 8 views each</span></div>
+        <div class="app-win__body">
+          <div class="app-win__list">
+            <div class="app-win__item is-on"><img src="/static/samples/sample4.jpg" alt=""><b>Photo 4</b><span class="flag flag--high">See a doctor</span></div>
+            <div class="app-win__item"><img src="/static/samples/sample1.jpg" alt=""><b>Photo 1</b><span class="flag flag--watch">Not flagged</span></div>
+            <div class="app-win__item"><img src="/static/samples/sample2.jpg" alt=""><b>Photo 2</b><span class="flag flag--watch">Not flagged</span></div>
+            <div class="app-win__item"><img src="/static/samples/sample3.jpg" alt=""><b>Photo 3</b><span class="flag flag--review">Review advised</span></div>
+          </div>
+          <div class="app-win__result" data-ly-steps="900">
+            <img class="app-win__photo" src="/static/samples/sample4.jpg" alt="">
+            <div class="app-win__out">
+              <span class="flag flag--high flag--lg">See a doctor</span>
+              <p class="app-win__match">Closest match <b>Basal cell carcinoma</b></p>
+              <div class="app-win__bars" data-step>
+                <span>Basal cell carcinoma<b>85.7%</b></span><i style="--w:85.7%"></i>
+                <span>Melanocytic nevi<b>8.9%</b></span><i style="--w:8.9%"></i>
+                <span>Dermatofibroma<b>2.1%</b></span><i style="--w:2.1%"></i>
+              </div>
+              <p class="app-win__note" data-step>Not a diagnosis. Have it checked by a dermatologist soon.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<section class="section" id="pipeline" aria-labelledby="pipeline-h">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="pipeline-h">How a photo becomes a result</h2>
+    </div>
+    <div class="grid grid--top fill">
+      <ol class="steps span-6">
+        <li><h3 class="t-card">The scope gate checks the photo</h3><p>Too small or blank photos are sent back.<span class="desk"> A scope gate compares the image with 3,000 training photos and refuses anything unlike them: in tests it refused every screenshot and diagram.</span></p></li>
+        <li><h3 class="t-card">Three models look eight ways</h3><p>ConvNeXt-V2, EfficientNetV2-S and MaxViT each see the photo eight ways.<span class="desk"> Flipped and turned, in one batch; their answers are averaged.</span></p></li>
+        <li><h3 class="t-card">A written rule flags the photo</h3><p>See a doctor when a cancer type is the top match or holds 20% of the probability.<span class="desk"> No language model can move it.</span></p></li>
+      </ol>
+      <div class="span-6 start-7 pipeline-card">
+        <div class="panel"><div class="dg" data-diagram data-dg-still><script type="application/json">{
+          "layout": "lanes",
+          "alt": "A photo passes the scope gate, then goes to three models at once: ConvNeXt-V2, EfficientNetV2-S and MaxViT.",
+          "input": {"label": "Your photo", "sub": "never saved"},
+          "core": {"label": "Scope gate"},
+          "lanes": [
+            {"label": "ConvNeXt-V2", "sub": "27.9 M weights", "done": true},
+            {"label": "EfficientNetV2-S", "sub": "20.2 M weights", "done": true},
+            {"label": "MaxViT", "sub": "30.4 M weights", "done": true}
+          ]
+        }</script></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section ground-inverse" id="limits" data-moment="line-carries-colour" data-moment-opts='{"from": "base"}' aria-labelledby="limits-h">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="limits-h">Where the screening fails, in numbers</h2>
+      <p class="t-lead measure">Read these before trusting any result. They come from the same test images as the accuracy figures.</p>
+    </div>
+    <div class="grid grid--top fill">
+      <ul class="rows limits span-6">
+        
+        <li><span class="rows__name">10.5% of melanomas not flagged</span><p>171 melanomas in the test set; about 1 in 10 got no flag.</p></li>
+        <li><span class="rows__name">14% of ordinary moles flagged</span><p>The price of catching more cancers: false alarms on 908 moles.</p></li>
+        
+        <li><span class="rows__name">Trained on dermoscopy, not phones</span><p>The photos were taken through a skin lens. Phone photos are expected to score worse.</p></li>
+        <li><span class="rows__name">Skin tones not measured</span><p>The training data leans toward lighter skin; fairness across tones is untested.</p></li>
+        <li><span class="rows__name">7% of real lesion photos refused</span><p>The scope gate turns some valid photos away rather than guess.</p></li>
+      </ul>
+      <div class="span-6 start-7 refusal">
+        <div class="app-win app-win--small" role="img" aria-label="The app refusing a screenshot: the photo does not look like a close-up skin-spot photo, so no result is given">
+          <div class="app-win__bar"><span class="app-win__dots"><i></i><i></i><i></i></span><span><b>Quick photo check</b></span><span class="sp"></span><span>HTTP 422</span></div>
+          <div class="refusal__body">
+            <span class="flag flag--review">No result</span>
+            <p>This photo doesn&#39;t look like the close-up skin-spot photos this tool was built for, so it can&#39;t give a result. Try a sharp, close, well-lit photo of the spot. This is not reassurance: if a spot worries you, see a clinician.</p>
+            <span class="refusal__btn">Choose another photo</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="faq" aria-labelledby="faq-h">
+  <div class="wrap">
+    <div class="section-head"><h2 id="faq-h">Questions before you upload</h2></div>
+    <div class="faq">
+      <div class="faq__item"><h3>Is my photo kept?</h3><p>No. The models run in your browser, so the photo never leaves your device.</p></div>
+      <div class="faq__item"><h3>Does "Not flagged" mean the spot is fine?</h3><p>No. The tool misses about one melanoma in ten. A new, changing or worrying spot should be seen by a clinician whatever the result.</p></div>
+      <div class="faq__item"><h3>Which photos work?</h3><p>Sharp, close and well lit, the spot filling most of the frame.</p></div>
+      <div class="faq__item desk"><h3>Who built this screening tool, and where is its code?</h3><p><a class="link" href="https://github.com/Atharva7887/Skin-disease-detection-system-with-AI">The code, the tests and the model card</a> behind every figure on this page are public on GitHub. It is a personal research project.</p></div>
+      <div class="faq__item desk"><h3>Can the guided check change the screening flag?</h3><p>No. The flag comes from fixed rules in code. Your answers can only raise concern, never lower it.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="accuracy" aria-labelledby="accuracy-h">
+  <div class="wrap">
+    <div class="section-head--split section-head">
+      <div>
+        <h2 id="accuracy-h">From 0.60 to 0.81 macro-F1</h2>
+        <p class="t-lead measure desk">Each step measured on the same 1,511 ISIC 2018 test images, never used in training.</p>
+      </div>
+      <a class="link" href="/technical">See every figure</a>
+    </div>
+    <div class="progress fill" role="img" aria-label="Macro-F1 on ISIC 2018: EfficientNet-B0 baseline 0.601, ConvNeXt-V2 on HAM10000 0.661, ConvNeXt-V2 with ISIC 2019 0.766, MaxViT 0.786, ensemble of three 0.812">
+      <div class="progress__row"><span>EfficientNet-B0, HAM10000 only (baseline)</span><i style="--w:60.1%"></i><b>0.601</b></div>
+      <div class="progress__row desk"><span>ConvNeXt-V2 tiny, HAM10000 only</span><i style="--w:66.1%"></i><b>0.661</b></div>
+      <div class="progress__row"><span>ConvNeXt-V2 tiny, plus 14,885 ISIC 2019 images</span><i style="--w:76.6%"></i><b>0.766</b></div>
+      <div class="progress__row desk"><span>MaxViT tiny, same data</span><i style="--w:78.6%"></i><b>0.786</b></div>
+      <div class="progress__row is-on"><span>Ensemble of three, shipped</span><i style="--w:81.2%"></i><b>0.812</b></div>
+      
+      <dl class="figures progress__figs">
+        <div><dt>Accuracy, shipped ensemble</dt><dd>87.0%</dd></div>
+        <div><dt>Balanced accuracy</dt><dd>0.800</dd></div>
+        <div><dt>Calibration error, after</dt><dd>0.032</dd></div>
+        <div><dt>Model time per photo, GPU</dt><dd>81 ms</dd></div>
+      </dl>
+      
+    </div>
+  </div>
+</section>
+
+
+</main>
+
+
+<footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--type">
+      <div class="section-head">
+        <h2 id="close-h">Check a photo</h2>
+        <p class="t-lead muted">JPEG, PNG or WEBP up to 8 MB. Read in memory, never saved.</p>
+      </div>
+      <a class="btn btn--primary btn--xl btn--wide" href="/test">Check a photo<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+    </div>
+    <div class="closing__links">
+  <div class="grid">
+    <div class="span-6 stack-4">
+      <a class="footer__mark nav__logo" href="/"><span class="mark" data-mark="arc" aria-hidden="true"></span>Skin Cancer Awareness</a>
+      <p class="footer__lede measure">This tool is a research prototype and is NOT a medical device. It cannot diagnose skin cancer. Consult a qualified dermatologist.</p>
+    </div>
+    <div class="span-3 start-7 footer__col"><h3>Tool</h3><ul>
+      <li><a href="/test">Check a photo</a></li>
+      <li><a href="/learn">Pipeline</a></li>
+      <li><a href="/technical">Accuracy</a></li>
+      <li><a href="/build">Build log</a></li>
+    </ul></div>
+    <div class="span-3 footer__col"><h3>Project</h3><ul>
+      <li><a href="https://github.com/Atharva7887/Skin-disease-detection-system-with-AI">Source on GitHub</a></li>
+      <li><a href="https://github.com/Atharva7887/Skin-disease-detection-system-with-AI/issues">Report an issue</a></li>
+      <li><a href="/contact">Contact</a></li>
+    </ul></div>
+  </div>
+  <div class="footer__legal"><span>&copy; 2026 Skin Cancer Awareness, a research project. Not a medical device.</span></div>
+</div>
+  </div>
+</footer>
+
+
+
+<nav class="actionbar" aria-label="Quick actions">
+  <a class="btn btn--primary" href="/test">Check a photo</a>
+</nav>
+
+<script type="module" src="/static/assets/system.js"></script>
+<script type="module" src="/static/assets/motion/motion.js"></script>
+<script type="module" src="/static/assets/layout/layout.js"></script>
+<script type="module" src="/static/assets/diagrams/mount.js"></script>
+
+</body>
+</html>

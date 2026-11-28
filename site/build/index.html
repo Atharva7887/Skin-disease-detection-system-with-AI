@@ -1,0 +1,375 @@
+<!doctype html><html lang="en" data-type="software" data-radius="soft" data-ground="sand" data-buttons="tonal" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Build log: how the skin-spot screening models were made</title>
+<meta name="description" content="The data, models, fine-tuning recipe, calibration, scope gate, speed work and libraries behind the skin-spot screening research tool.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Build log: how the skin-spot screening models were made">
+<meta property="og:description" content="The data, models, fine-tuning recipe, calibration, scope gate, speed work and libraries behind the skin-spot screening research tool.">
+<meta property="og:image" content="/static/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#f3f1ec">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/assets/system.css">
+<link rel="stylesheet" href="/static/assets/ui/cards.css">
+<link rel="stylesheet" href="/static/assets/motion/motion.css">
+<link rel="stylesheet" href="/static/assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="/static/assets/layout/layout.css">
+<link rel="stylesheet" href="/static/assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #f3f1ec; --p-surface: #e6e2d9; --p-ink: #1d2530; --p-muted: #5a6270;
+  --p-accent: #2c5877; --p-accent-ink: #ffffff; --p-action: #2c5877; --p-action-ink: #ffffff;
+  --p-inv-bg: #1d2530; --p-inv-surface: #29313b; --p-inv-ink: #f3f1ec; --p-inv-muted: #9a9d9f;
+  --p-inv-accent: #f3f1ec; --p-inv-accent-ink: #1d2530; --p-inv-action: #f3f1ec; --p-inv-action-ink: #1d2530;
+  --font-display: "Host Grotesk", system-ui, sans-serif;
+  --font-text: "Host Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.04em;
+}
+</style>
+<link rel="stylesheet" href="/static/assets/diagrams/diagram.css">
+<link rel="stylesheet" href="/static/site.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="/static/assets/backgrounds/backgrounds.js"></script>
+
+</head>
+<body class="page">
+
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="/"><span class="mark" data-mark="arc" aria-hidden="true"></span>Skin Cancer Awareness</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item">
+        <a class="nav__link" href="/learn">Pipeline <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">Two ways to check</p>
+              <a href="/learn#quick">Quick photo check<span>One photo, one result</span></a>
+              <a href="/learn#guided">Guided check<span>Six questions, then the photo</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">Under the hood</p>
+              <a href="/technical">Accuracy<span>Every number from the test set</span></a>
+              <a href="/build">Build log<span>Data, models, training, speed</span></a>
+            </div>
+            <a class="menu-card span-3 start-10" href="/test">
+              <div class="panel"><img class="frame__img" src="/static/samples/sample4.jpg" alt="Dermoscopy photo of a pink, scar-like skin lesion"></div>
+              <span class="t-card">Try a sample photo</span>
+              <span class="t-small muted">Four dermoscopy photos ready to run</span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="/technical">Accuracy</a></div>
+      <div class="nav__item"><a class="nav__link" href="/build" aria-current="page">Build</a></div>
+      <div class="nav__item"><a class="nav__link" href="/contact">Contact</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="/test">Check a photo</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top" class="doc">
+
+
+<section aria-labelledby="build-h">
+  <div class="wrap">
+    <div class="doc-head">
+      <h1 id="build-h">How the screening models were built</h1>
+      <p class="t-lead">From a decision tree on raw pixels to a calibrated three-model ensemble with a scope gate, step by step, with the numbers each step produced.</p>
+    </div>
+    <nav class="toc" aria-label="On this page">
+      <a href="#system">The system</a><a href="#data">Data</a><a href="#models">Models</a><a href="#training">Fine-tuning</a>
+      <a href="#inference">Ensemble and calibration</a><a href="#gate">Scope gate</a><a href="#speed">Speed</a>
+      <a href="#assistant">Guided check</a><a href="#stack">Libraries</a><a href="#progress">Progress</a>
+    </nav>
+  </div>
+</section>
+
+<section id="system" aria-labelledby="system-h">
+  <div class="wrap">
+    <h2 id="system-h">The system in one picture</h2>
+    <div class="prose"><p>A browser sends one photo to a Flask server. The server checks the photo, runs three image models on it
+    at once, averages their answers and applies a fixed rule to decide the flag. Nothing is written to disk.</p></div>
+    <div class="card card--open diagram-band">
+      <div class="panel"><div class="dg" data-diagram><script type="application/json">{
+        "layout": "lanes",
+        "alt": "The photo passes size, blur and scope checks, then goes to three models in parallel, each seeing eight orientations.",
+        "input": {"label": "Photo upload", "sub": "Flask, in memory"},
+        "core": {"label": "Checks and scope gate"},
+        "lanes": [
+          {"label": "ConvNeXt-V2", "sub": "8 views, 1 batch", "done": true},
+          {"label": "EfficientNetV2-S", "sub": "8 views, 1 batch", "done": true},
+          {"label": "MaxViT", "sub": "8 views, 1 batch", "done": true}
+        ]
+      }</script></div></div>
+    </div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Step</th><th>What happens</th><th>Where in the code</th></tr></thead>
+      <tbody>
+      <tr><td>1. Upload</td><td>JPEG, PNG or WEBP up to 8 MB, decoded with Pillow; decompression bombs refused</td><td><code>webapp/app.py</code></td></tr>
+      <tr><td>2. Quality checks</td><td>Too small or blank photos are sent back with a reason; the guided check also refuses obviously blurred ones</td><td><code>skinlesion/triage.py</code>, <code>assistant/nodes.py</code></td></tr>
+      <tr><td>3. Scope gate</td><td>Refuses images unlike the training photos (screenshots, noise, far-away shots)</td><td><code>skinlesion/ood.py</code></td></tr>
+      <tr><td>4. Ensemble</td><td>Three models, each on 8 flipped and rotated views; softmax probabilities averaged</td><td><code>skinlesion/predict.py</code></td></tr>
+      <tr><td>5. Calibration</td><td>Displayed percentages divided by a temperature of 0.48 so they match real accuracy</td><td><code>webapp/calibration.json</code></td></tr>
+      <tr><td>6. Risk rule</td><td>Fixed thresholds on the raw probabilities set the flag</td><td><code>skinlesion/triage.py</code></td></tr>
+      <tr><td>7. Heatmap</td><td>Optional Grad-CAM from the first model, labelled experimental</td><td><code>skinlesion/gradcam.py</code></td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="data" aria-labelledby="data-h">
+  <div class="wrap">
+    <h2 id="data-h">The data, and why the split matters</h2>
+    <div class="prose">
+      <p>All images are dermoscopy photos: taken through a skin lens that removes glare and magnifies the spot. Each is
+      labelled with one of seven lesion types.</p>
+      <ul>
+        <li><b>HAM10000</b>: about 10,000 images. Split by lesion, not by image, because the same mole is often
+        photographed several times; an image-level split would let the model see the test lesion during training.
+        Result: 8,011 training images, 1,002 validation, 1,002 held-out test.</li>
+        <li><b>ISIC 2019</b>: 14,885 extra images, used for training only. Every image that also appears in the HAM10000
+        or ISIC 2018 test sets was removed first.</li>
+        <li><b>ISIC 2018 Task 3 test set</b>: 1,511 independent images (171 melanomas, 908 moles). Used only to report
+        results, never to choose a model or a threshold.</li>
+      </ul>
+      <p>About 60% of images are ordinary moles, so a model can score high accuracy by favouring them. That is why the
+      headline metric here is <b>macro-F1</b>, which weighs all seven types equally.</p>
+    </div>
+  </div>
+</section>
+
+<section id="models" aria-labelledby="models-h">
+  <div class="wrap">
+    <h2 id="models-h">Three different model families</h2>
+    <div class="prose"><p>Each model was first trained by its authors on ImageNet (millions of everyday photos), so it already
+    recognises edges, textures and shapes. Fine-tuning teaches it the seven lesion types. Three different designs make
+    different mistakes, which is why averaging them helps.</p></div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Model</th><th>Design</th><th>Weights</th><th>Pretrained on</th><th>ISIC 2018 macro-F1 alone</th></tr></thead>
+      <tbody>
+      <tr><td>ConvNeXt-V2 tiny</td><td>A modern convolutional network: slides small filters over the image</td><td>27.9 M</td><td>ImageNet-22k, then 1k</td><td>0.766</td></tr>
+      <tr><td>EfficientNetV2-S</td><td>A convolutional network scaled for speed per unit of accuracy</td><td>20.2 M</td><td>ImageNet-21k, then 1k</td><td>0.732</td></tr>
+      <tr><td>MaxViT tiny</td><td>A hybrid: convolutions plus attention, which compares every region of the image with every other</td><td>30.4 M</td><td>ImageNet-1k</td><td>0.786</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="training" aria-labelledby="training-h">
+  <div class="wrap">
+    <h2 id="training-h">The fine-tuning recipe</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Choice</th><th>Setting</th><th>Why, in plain words</th></tr></thead>
+      <tbody>
+      <tr><th>Warm-up</th><td>2 epochs training only the new last layer</td><td>The new layer starts random; training it alone first stops it from wrecking the pretrained features</td></tr>
+      <tr><th>Full fine-tuning</th><td>All layers, backbone at a third of the head's learning rate</td><td>The pretrained layers need only small adjustments</td></tr>
+      <tr><th>Optimiser</th><td>AdamW, weight decay 0.01, batch 32</td><td>The standard choice for fine-tuning; weight decay discourages over-fitting</td></tr>
+      <tr><th>Schedule</th><td>Cosine decay from a peak of 2e-4 to 3e-4, by model</td><td>Large steps early, small careful steps at the end</td></tr>
+      <tr><th>Loss</th><td>Cross-entropy, label smoothing 0.1, square-root inverse-frequency class weights</td><td>Rare types count more, but not so much that moles are ignored; smoothing stops over-confidence</td></tr>
+      <tr><th>Augmentation</th><td>Random crops, flips, rotation up to 30 degrees, colour jitter</td><td>A lesion has no "up", and lighting varies between clinics</td></tr>
+      <tr><th>Mixed precision</th><td>16-bit maths where safe</td><td>About twice the speed on the GPU with no loss of accuracy</td></tr>
+      <tr><th>Model selection</th><td>Best validation macro-F1, early stopping after 5 to 6 epochs without gain</td><td>Picks the model on validation data, never on the test set</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Each model trained in 17 to 68 minutes on one laptop RTX 5070. New options in <code>train.py</code> under test on a rented RTX PRO 4500 GPU: focal loss, MixUp and CutMix, an exponential moving average of the weights, 384 px inputs and age, sex and body site as extra inputs.</p>
+  </div>
+</section>
+
+<section id="inference" aria-labelledby="inference-h">
+  <div class="wrap">
+    <h2 id="inference-h">Ensemble, test-time views and calibration</h2>
+    <div class="prose">
+      <p><b>Ensemble.</b> The three models' probabilities are averaged. On the ISIC 2018 test set this beats the best single
+      model (0.786 to 0.812 macro-F1).</p>
+      <p><b>Eight views.</b> Each model sees the photo in all eight flips and quarter-turns and the answers are averaged.
+      Accuracy barely moves, but the melanoma flag rate rises from about 86% to 89.5%.</p>
+      
+      <p><b>Calibration.</b> Raw averaged probabilities were too timid: the models said 64%
+      on average while being right 87% of the time. Dividing the scores by one fitted number, a temperature of 0.48, fixes
+      that: calibration error fell from 0.229 to 0.032. The temperature was fitted on validation images only.</p>
+      
+      <p><b>The risk rule</b> uses the raw, uncalibrated probabilities: <i>HIGH if the top class is melanoma / basal cell carcinoma / actinic keratosis, or their combined probability is at least 20%</i>. The 20%
+      threshold was fixed before looking at the test data and is never tuned on it.</p>
+    </div>
+  </div>
+</section>
+
+<section id="gate" aria-labelledby="gate-h">
+  <div class="wrap">
+    <h2 id="gate-h">The scope gate: refusing instead of guessing</h2>
+    <div class="prose"><p>A classifier always answers, even for a photo of a cat. The gate measures how far a photo sits from the
+    training photos inside the models' own feature space, and refuses it when it is further away than 95% of the
+    validation lesions.</p></div>
+    
+    <div class="table-scroll"><table>
+      <thead><tr><th>Test set</th><th>Refused</th></tr></thead>
+      <tbody>
+      <tr><td>Noise (uniform/gaussian)</td><td>100%</td></tr><tr><td>Flat colours / gradients</td><td>100%</td></tr><tr><td>UI screenshots / diagrams</td><td>100%</td></tr><tr><td>Healthy-skin patches (proxy)</td><td>50%</td></tr><tr><td>Lesion photo, heavy blur</td><td>90%</td></tr><tr><td>Lesion photo, grayscale</td><td>24%</td></tr><tr><td>Lesion photo, colour-inverted</td><td>98%</td></tr><tr><td>Lesion far away in frame</td><td>65%</td></tr>
+      <tr class="total"><td>Real ISIC 2018 lesions (the cost)</td><td>7.0%</td></tr>
+      <tr class="total"><td>Real ISIC 2018 melanomas (the cost)</td><td>5.9%</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Method: kNN distance (k=10, cosine) on the penultimate features of all three models, averaged after standardising each with validation statistics. Out-of-scope test sets were generated locally (noise, flat colours, UI screenshots, lesion-free skin patches cut from dermoscopy images, degraded lesion photos). The detector was chosen by comparing methods on these same sets, so its detection rates are slightly optimistic. No everyday phone photos were available.</p>
+    
+    <p class="note">Ten detectors were compared (max-softmax, energy, Mahalanobis, k-nearest-neighbours and others) in <code>scripts/ood_study.py</code>; k-nearest-neighbours on all three models' features won.</p>
+  </div>
+</section>
+
+<section id="speed" aria-labelledby="speed-h">
+  <div class="wrap">
+    <h2 id="speed-h">Speed: from 2.6 s to 0.2 s per request</h2>
+    <div class="prose">
+      <p><b>Batching the views.</b> The eight views used to run as eight separate passes per model, 24 in all. They now go
+      through each model as one batch of eight, so the GPU works in parallel.</p>
+      <p><b>One inference thread.</b> The web server answers each request on a new thread, and CUDA spends seconds setting
+      up every new thread. All model work now runs on one long-lived worker thread, so that cost is paid once. A live
+      request fell from about 2.6 s to about 0.2 s.</p>
+    </div>
+    
+    <div class="table-scroll"><table>
+      <thead><tr><th>Mode (NVIDIA GeForce RTX 5070 Laptop GPU)</th><th>Median</th><th>95th percentile</th><th>Same top class as before</th><th>Same flag as before</th></tr></thead>
+      <tbody>
+      
+      
+      <tr><td>Before: 24 separate passes</td>
+          <td>409.1 ms</td><td>442.8 ms</td>
+          <td>-</td><td>-</td></tr>
+      
+      
+      <tr><td>Now: 3 batched passes</td>
+          <td>81.4 ms</td><td>86.1 ms</td>
+          <td>100.0%</td><td>100.0%</td></tr>
+      
+      
+      <tr><td>3 batched passes, 16-bit</td>
+          <td>79.4 ms</td><td>88.3 ms</td>
+          <td>100.0%</td><td>100.0%</td></tr>
+      
+      
+      <tr><td>No extra views, 16-bit</td>
+          <td>76.7 ms</td><td>85.8 ms</td>
+          <td>96.0%</td><td>94.3%</td></tr>
+      
+      </tbody>
+    </table></div>
+    <p class="note">Model time only, from <code>scripts/benchmark_inference.py</code> on ISIC 2018 images.</p>
+    
+  </div>
+</section>
+
+<section id="assistant" aria-labelledby="assistant-h">
+  <div class="wrap">
+    <h2 id="assistant-h">The guided check</h2>
+    <div class="prose">
+      <p>A state machine built with LangGraph walks through consent, six questions and the photo. Each answer is checked
+      with Pydantic. Red-flag rules (bleeding, recent change, a sore that does not heal) live in plain Python and are
+      documented for a dermatologist's review in <code>docs/CLINICAL_REVIEW.md</code>.</p>
+      <p>The final level is the higher of the photo's flag and the answers' flag, so answers can only raise concern. An optional
+      language model (Claude, through LangChain) may word explanations and answer questions; it never sees the flag
+      logic and cannot change it. Sessions are wiped after ten idle minutes.</p>
+    </div>
+  </div>
+</section>
+
+<section id="stack" aria-labelledby="stack-h">
+  <div class="wrap">
+    <h2 id="stack-h">Libraries and what each one does</h2>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Tool</th><th>Used for</th></tr></thead>
+      <tbody>
+      <tr><th>PyTorch</th><td>Training and running the networks on the GPU, mixed precision</td></tr>
+      <tr><th>timm</th><td>The pretrained ConvNeXt-V2, EfficientNetV2 and MaxViT models; MixUp and weight averaging</td></tr>
+      <tr><th>torchvision</th><td>Image transforms and augmentation</td></tr>
+      <tr><th>NumPy and pandas</th><td>Metadata tables, splits, feature banks for the scope gate</td></tr>
+      <tr><th>scikit-learn</th><td>Metrics: macro-F1, balanced accuracy, confusion matrices</td></tr>
+      <tr><th>Pillow and OpenCV</th><td>Decoding uploads; colour-constancy and hair-removal experiments</td></tr>
+      <tr><th>Flask</th><td>The web pages and the JSON API</td></tr>
+      <tr><th>waitress</th><td>The production web server inside Docker</td></tr>
+      <tr><th>LangGraph, LangChain, Pydantic</th><td>The guided check's state machine, the optional language model, validated answers</td></tr>
+      <tr><th>pytest and GitHub Actions</th><td>The test suite, run on every push</td></tr>
+      <tr><th>Docker</th><td>A reproducible, non-root image for deployment</td></tr>
+      <tr><th>RunPod</th><td>A rented RTX PRO 4500 GPU for running training experiments in parallel</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="progress" aria-labelledby="progress-h">
+  <div class="wrap">
+    <h2 id="progress-h">Progress, in order</h2>
+    <ol class="timeline">
+      <li><span class="when">Start</span><div><h3>Decision tree on raw pixels</h3><p>The original project: a decision tree on flattened 64 by 64 pixel images. Kept in <code>legacy/</code> for reference.</p></div></li>
+      <li><span class="when">Baseline</span><div><h3>EfficientNet-B0, HAM10000 only</h3><p>A pretrained network with a proper lesion-level split: 0.601 macro-F1 on ISIC 2018.</p></div></li>
+      <li><span class="when">Better model</span><div><h3>ConvNeXt-V2 tiny</h3><p>Same data, a stronger backbone: 0.661.</p></div></li>
+      <li><span class="when">More data</span><div><h3>Plus 14,885 ISIC 2019 images</h3><p>And softer class weights: 0.766. Two changes at once, so the gain cannot be split between them.</p></div></li>
+      <li><span class="when">Ensemble</span><div><h3>Three model families averaged</h3><p>MaxViT alone 0.786; the three together 0.812, 87.0% accuracy.</p></div></li>
+      <li><span class="when">Trust</span><div><h3>Calibration and a fixed risk rule</h3><p>Percentages that mean what they say; a flag decided by code, never by a language model.</p></div></li>
+      <li><span class="when">Safety</span><div><h3>Scope gate and guided check</h3><p>Refuses photos it was not built for; adds questions whose answers can only raise concern.</p></div></li>
+      <li><span class="when">Speed</span><div><h3>Batched views and one inference thread</h3><p>A request went from about 2.6 s to about 0.2 s.</p></div></li>
+      <li><span class="when">Now</span><div><h3>Training experiments on a cloud GPU</h3><p>Focal loss, MixUp with weight averaging, 384 px inputs and metadata fusion, compared on validation data before any test-set run.</p></div></li>
+    </ol>
+    <div class="next-link">
+      <p>The full test-set figures, calibration tables and confusion matrix.</p>
+      <a class="btn btn--secondary" href="/technical">See the accuracy figures</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+
+<footer class="footer footer--dark ground-inverse site-footer" id="contact-links">
+  <div class="wrap">
+    <div class="closing__links">
+  <div class="grid">
+    <div class="span-6 stack-4">
+      <a class="footer__mark nav__logo" href="/"><span class="mark" data-mark="arc" aria-hidden="true"></span>Skin Cancer Awareness</a>
+      <p class="footer__lede measure">This tool is a research prototype and is NOT a medical device. It cannot diagnose skin cancer. Consult a qualified dermatologist.</p>
+    </div>
+    <div class="span-3 start-7 footer__col"><h3>Tool</h3><ul>
+      <li><a href="/test">Check a photo</a></li>
+      <li><a href="/learn">Pipeline</a></li>
+      <li><a href="/technical">Accuracy</a></li>
+      <li><a href="/build">Build log</a></li>
+    </ul></div>
+    <div class="span-3 footer__col"><h3>Project</h3><ul>
+      <li><a href="https://github.com/Atharva7887/Skin-disease-detection-system-with-AI">Source on GitHub</a></li>
+      <li><a href="https://github.com/Atharva7887/Skin-disease-detection-system-with-AI/issues">Report an issue</a></li>
+      <li><a href="/contact">Contact</a></li>
+    </ul></div>
+  </div>
+  <div class="footer__legal"><span>&copy; 2026 Skin Cancer Awareness, a research project. Not a medical device.</span></div>
+</div>
+  </div>
+</footer>
+
+
+
+<nav class="actionbar" aria-label="Quick actions">
+  <a class="btn btn--primary" href="/test">Check a photo</a>
+</nav>
+
+<script type="module" src="/static/assets/system.js"></script>
+<script type="module" src="/static/assets/motion/motion.js"></script>
+<script type="module" src="/static/assets/layout/layout.js"></script>
+<script type="module" src="/static/assets/diagrams/mount.js"></script>
+
+</body>
+</html>

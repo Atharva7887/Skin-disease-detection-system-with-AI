@@ -1,0 +1,25 @@
+# Netlify publishes the prebuilt static site in site/ (scripts/build_static_site.py). Nothing is built on
+# Netlify: the models run in the visitor's browser (onnxruntime-web), so no server, GPU or database is needed.
+[build]
+  publish = "site"
+  command = "echo 'prebuilt static site in site/; nothing to build'"
+
+# Cross-origin isolation lets onnxruntime-web use several threads (about 3-4x faster). "credentialless" still
+# allows the Google Fonts stylesheet without extra headers on Google's side.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Cross-Origin-Opener-Policy = "same-origin"
+    Cross-Origin-Embedder-Policy = "credentialless"
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/static/models/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/static/vendor/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"

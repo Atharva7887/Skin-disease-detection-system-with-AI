@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Check a photo: Skin Cancer Awareness{% endblock %}
 {% block description %}Upload a close-up skin-spot photo or try a sample; the result says whether a clinician should look.{% endblock %}
-{% block head %}<link rel="stylesheet" href="{{ url_for('static', filename='assistant.css') }}">{% endblock %}
+{% block head %}{% if not static_site %}<link rel="stylesheet" href="{{ url_for('static', filename='assistant.css') }}">{% endif %}{% endblock %}
 {% block actionbar %}{% endblock %}
 {% block content %}
 <section aria-labelledby="tool-h">
@@ -11,15 +11,17 @@
         <h1 id="tool-h">Check a photo</h1>
         <p class="t-lead">A sharp, close, well-lit photo of the spot, filling most of the frame. Not a diagnosis.</p>
       </div>
+      {% if not static_site %}
       <nav class="mode-tabs" role="tablist" aria-label="Kind of check">
         <button type="button" class="tab-btn active" id="tab-quick" role="tab" aria-selected="true" aria-controls="quick-flow-container">Quick photo check</button>
         <button type="button" class="tab-btn" id="tab-assistant" role="tab" aria-selected="false" aria-controls="assistant-flow-container">Guided check with questions</button>
       </nav>
+      {% endif %}
     </div>
 
     <div id="quick-flow-container">
       <div id="upload-view">
-        {% if not ready %}<p class="error" style="margin-top:var(--s-5)">No trained model is loaded. Train one with train.py and restart the app.</p>{% endif %}
+        {% if not ready and not static_site %}<p class="error" style="margin-top:var(--s-5)">No trained model is loaded. Train one with train.py and restart the app.</p>{% endif %}
         <div class="tool">
           <div class="tool__panel">
             <h2>Your photo</h2>
@@ -34,7 +36,7 @@
             </div>
             <div class="tool__foot">
               <button class="btn btn--primary" id="go" disabled>Check this photo</button>
-              <span class="t-small">Three models, eight views each. Under a second on a GPU, about 10 s on the free server.</span>
+              {% if static_site %}<span class="t-small">Runs in your browser: the photo never leaves your device. The first check downloads the models once.</span>{% else %}<span class="t-small">Three models, eight views each. Under a second on a GPU, about 10 s on the free server.</span>{% endif %}
             </div>
             <div class="run" id="run" hidden>
               <div class="run__track" role="progressbar" aria-labelledby="run-label" id="run-track" aria-valuemin="0" aria-valuemax="100"><i id="run-bar"></i></div>
@@ -106,6 +108,7 @@
       </div>
     </div>
 
+    {% if not static_site %}
     <div id="assistant-flow-container" hidden>
       <div class="assistant-container" style="margin-top:var(--s-7)">
         <p class="t-lead muted measure">Six short questions, then the photo. Your answers can only raise the level of concern, never lower it. Every question can be skipped.</p>
@@ -129,10 +132,15 @@
         <p class="callout" style="margin-top:var(--s-6)">{{ disclaimer }} {{ performance_note }}</p>
       </div>
     </div>
+    {% endif %}
   </div>
 </section>
 {% endblock %}
 {% block scripts %}
+{% if static_site %}
+<script src="{{ url_for('static', filename='vendor/ort/ort.min.js') }}"></script>
+<script src="{{ url_for('static', filename='browser/screen.js') }}"></script>
+{% endif %}
 <script src="{{ url_for('static', filename='test.js') }}"></script>
-<script src="{{ url_for('static', filename='assistant.js') }}"></script>
+{% if not static_site %}<script src="{{ url_for('static', filename='assistant.js') }}"></script>{% endif %}
 {% endblock %}

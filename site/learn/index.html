@@ -1,0 +1,226 @@
+<!doctype html><html lang="en" data-type="software" data-radius="soft" data-ground="sand" data-buttons="tonal" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pipeline: Skin Cancer Awareness</title>
+<meta name="description" content="What happens to a skin-spot photo, step by step, and which decisions are made by fixed rules in code.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Pipeline: Skin Cancer Awareness">
+<meta property="og:description" content="What happens to a skin-spot photo, step by step, and which decisions are made by fixed rules in code.">
+<meta property="og:image" content="/static/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#f3f1ec">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400..700&family=JetBrains+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/assets/system.css">
+<link rel="stylesheet" href="/static/assets/ui/cards.css">
+<link rel="stylesheet" href="/static/assets/motion/motion.css">
+<link rel="stylesheet" href="/static/assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="/static/assets/layout/layout.css">
+<link rel="stylesheet" href="/static/assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #f3f1ec; --p-surface: #e6e2d9; --p-ink: #1d2530; --p-muted: #5a6270;
+  --p-accent: #2c5877; --p-accent-ink: #ffffff; --p-action: #2c5877; --p-action-ink: #ffffff;
+  --p-inv-bg: #1d2530; --p-inv-surface: #29313b; --p-inv-ink: #f3f1ec; --p-inv-muted: #9a9d9f;
+  --p-inv-accent: #f3f1ec; --p-inv-accent-ink: #1d2530; --p-inv-action: #f3f1ec; --p-inv-action-ink: #1d2530;
+  --font-display: "Host Grotesk", system-ui, sans-serif;
+  --font-text: "Host Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 500;
+  --display-tracking: -0.035em;
+  --display-tracking-xl: -0.04em;
+}
+</style>
+<link rel="stylesheet" href="/static/assets/diagrams/diagram.css">
+<link rel="stylesheet" href="/static/site.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="/static/assets/backgrounds/backgrounds.js"></script>
+
+</head>
+<body class="page">
+
+<header class="nav">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="/"><span class="mark" data-mark="arc" aria-hidden="true"></span>Skin Cancer Awareness</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item">
+        <a class="nav__link" href="/learn" aria-current="page">Pipeline <svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+        <div class="nav__menu">
+          <div class="wrap grid">
+            <div class="menu-col span-3">
+              <p class="t-label">Two ways to check</p>
+              <a href="/learn#quick">Quick photo check<span>One photo, one result</span></a>
+              <a href="/learn#guided">Guided check<span>Six questions, then the photo</span></a>
+            </div>
+            <div class="menu-col span-3">
+              <p class="t-label">Under the hood</p>
+              <a href="/technical">Accuracy<span>Every number from the test set</span></a>
+              <a href="/build">Build log<span>Data, models, training, speed</span></a>
+            </div>
+            <a class="menu-card span-3 start-10" href="/test">
+              <div class="panel"><img class="frame__img" src="/static/samples/sample4.jpg" alt="Dermoscopy photo of a pink, scar-like skin lesion"></div>
+              <span class="t-card">Try a sample photo</span>
+              <span class="t-small muted">Four dermoscopy photos ready to run</span>
+            </a>
+          </div>
+        </div>
+      </div>
+      <div class="nav__item"><a class="nav__link" href="/technical">Accuracy</a></div>
+      <div class="nav__item"><a class="nav__link" href="/build">Build</a></div>
+      <div class="nav__item"><a class="nav__link" href="/contact">Contact</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="btn btn--primary" href="/test">Check a photo</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top" class="doc">
+
+<section aria-labelledby="learn-h">
+  <div class="wrap">
+    <div class="doc-head">
+      <h1 id="learn-h">What happens to your photo</h1>
+      <p class="t-lead">Two ways to run a check. In both, a fixed rule in code sets the flag, and the models see only the photo.</p>
+    </div>
+    <p class="callout" style="margin-top:var(--s-7)">This tool is a research prototype and is NOT a medical device. It cannot diagnose skin cancer. Consult a qualified dermatologist. In testing on 1,511 dermoscopy images, this tool did not flag about 10% of melanomas, and flagged about 14% of ordinary moles. A result that is not flagged is not a reassurance. The models learned from dermoscopy photos taken through a skin lens, so results on ordinary phone photos and on darker skin are expected to be worse.</p>
+  </div>
+</section>
+
+<section id="quick" aria-labelledby="quick-h">
+  <div class="wrap">
+    <h2 id="quick-h">Quick photo check</h2>
+    <div class="flow" role="list" aria-label="Quick photo check, step by step">
+      <div class="node" role="listitem"><h3>Your photo</h3><p>JPEG, PNG or WEBP, up to 8 MB. Read in memory and never written to disk.</p></div>
+      <div class="node" role="listitem"><h3>Photo checks</h3><ul><li>Big enough and not blank</li><li>Like the training photos at all? If not, it is refused instead of guessed at.</li></ul></div>
+      <div class="node is-key" role="listitem"><h3>Three models</h3><ul><li>ConvNeXt-V2</li><li>EfficientNetV2-S</li><li>MaxViT</li></ul><p>Each sees the photo in 8 orientations; all answers are averaged.</p></div>
+      <div class="node is-rule" role="listitem"><h3>Risk rule</h3><p>See a doctor when a cancer type is the top match or holds at least 20% of the probability. Written in code; no AI decides it.</p></div>
+      <div class="node" role="listitem"><h3>Your result</h3><ul><li>The flag</li><li>Closest lesion types with calibrated percentages</li><li>An optional heatmap of where the model looked</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section id="guided" aria-labelledby="guided-h">
+  <div class="wrap">
+    <h2 id="guided-h">Guided check with questions</h2>
+    <p class="t-lead measure">This check needs the Python server, so it runs only when the app is started from the GitHub code; this site runs the quick photo check in your browser.</p>
+    <div class="flow" role="list" aria-label="Guided check, step by step">
+      <div class="node" role="listitem"><h3>Consent</h3><p>What happens to your answers and photo, shown before anything is collected.</p></div>
+      <div class="node" role="listitem"><h3>Six questions</h3><p>How long, any change, symptoms, where on the body, age range, history. Each can be skipped.</p></div>
+      <div class="node is-rule" role="listitem"><h3>Red-flag rules</h3><p>Plain rules in code, such as bleeding or recent change. Awaiting review by a dermatologist.</p></div>
+      <div class="node is-key" role="listitem"><h3>Same checks and models</h3><p>Plus a blur check. The answers are never shown to the models: they see only the photo.</p></div>
+      <div class="node" role="listitem"><h3>Combined result</h3><p>The higher of the photo's risk and the answers' risk. Answers can only raise concern. Printable report.</p></div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="never-h">
+  <div class="wrap">
+    <h2 id="never-h">Three things the tool never does</h2>
+    <div class="type-list">
+      <article><h3>Keep or send your photo</h3><p>Nothing goes to another service, and nothing is kept after the session ends.</p></article>
+      <article><h3>Let a language model set the flag</h3><p>No AI language model decides, raises or lowers the risk flag.</p></article>
+      <article><h3>Call a result safe</h3><p>A low result is never presented as safe: the tool misses some cancers.</p></article>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="types-h">
+  <div class="wrap">
+    <h2 id="types-h">The seven lesion types</h2>
+    <p class="note">General information about each type. When the tool names one, it is only the closest match, and it can be wrong.</p>
+    <div class="type-list">
+      
+      <article><h3>Actinic Keratoses</h3><p>Actinic keratosis, also known as solar keratosis, is a precancerous growth that develops on sun-damaged skin. It appears as rough, scaly patches and can progress into squamous cell carcinoma if left untreated.</p></article>
+      
+      <article><h3>Basal Cell Carcinoma</h3><p>Basal cell carcinoma is the most common skin cancer. It usually appears as a pearly or waxy bump or a flat, scar-like patch on sun-exposed skin. It grows slowly and rarely spreads, but needs treatment to prevent local tissue damage.</p></article>
+      
+      <article><h3>Benign Keratosis-like Lesions</h3><p>This group includes seborrheic keratoses, solar lentigines and lichen-planus-like keratoses: often waxy or &#39;stuck-on&#39; looking growths. They can look like melanoma, which is why doctors sometimes take a biopsy to be sure.</p></article>
+      
+      <article><h3>Dermatofibroma</h3><p>A dermatofibroma is a common firm nodule in the skin, often on the legs, that dimples when pinched. A nodule that changes, grows or causes symptoms should be checked.</p></article>
+      
+      <article><h3>Melanoma</h3><p>Melanoma is the most serious type of skin cancer. It develops in pigment-producing cells and can spread to other organs. Early detection greatly improves outcomes, so any new, changing, asymmetric or multi-coloured mole should be examined promptly.</p></article>
+      
+      <article><h3>Melanocytic Nevi</h3><p>Melanocytic nevi are moles. Watch for changes in size, shape or colour and for itching or bleeding, and have any new or changing mole checked.</p></article>
+      
+      <article><h3>Vascular Lesions</h3><p>Vascular lesions such as cherry angiomas, angiokeratomas and pyogenic granulomas are growths made of blood vessels. A lesion that bleeds or grows quickly should be checked.</p></article>
+      
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="care-h">
+  <div class="wrap">
+    <h2 id="care-h">Looking after your skin</h2>
+    <div class="type-list">
+      
+      <article><h3>Regular Skin Checks</h3><p>Keep an eye on any moles or skin abnormalities. Report changes to your doctor.</p></article>
+      
+      <article><h3>Sun Protection</h3><p>Wear sunscreen, protective clothing, and seek shade to prevent further damage.</p></article>
+      
+      <article><h3>Avoid Tanning Beds</h3><p>UV radiation from tanning beds can increase your risk of skin cancer.</p></article>
+      
+      <article><h3>Healthy Lifestyle</h3><p>Eat a balanced diet, exercise regularly, and avoid smoking.</p></article>
+      
+      <article><h3>Medical Advice</h3><p>Follow your dermatologist&#39;s recommendations for treatment and follow-up appointments.</p></article>
+      
+      <article><h3>Stay Informed</h3><p>Educate yourself about your condition and treatment options.</p></article>
+      
+    </div>
+    <div class="next-link">
+      <p>Accuracy, calibration and the confusion matrix, measured on 1,511 test images.</p>
+      <a class="btn btn--secondary" href="/technical">See the accuracy figures</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+
+<footer class="footer footer--dark ground-inverse site-footer" id="contact-links">
+  <div class="wrap">
+    <div class="closing__links">
+  <div class="grid">
+    <div class="span-6 stack-4">
+      <a class="footer__mark nav__logo" href="/"><span class="mark" data-mark="arc" aria-hidden="true"></span>Skin Cancer Awareness</a>
+      <p class="footer__lede measure">This tool is a research prototype and is NOT a medical device. It cannot diagnose skin cancer. Consult a qualified dermatologist.</p>
+    </div>
+    <div class="span-3 start-7 footer__col"><h3>Tool</h3><ul>
+      <li><a href="/test">Check a photo</a></li>
+      <li><a href="/learn">Pipeline</a></li>
+      <li><a href="/technical">Accuracy</a></li>
+      <li><a href="/build">Build log</a></li>
+    </ul></div>
+    <div class="span-3 footer__col"><h3>Project</h3><ul>
+      <li><a href="https://github.com/Atharva7887/Skin-disease-detection-system-with-AI">Source on GitHub</a></li>
+      <li><a href="https://github.com/Atharva7887/Skin-disease-detection-system-with-AI/issues">Report an issue</a></li>
+      <li><a href="/contact">Contact</a></li>
+    </ul></div>
+  </div>
+  <div class="footer__legal"><span>&copy; 2026 Skin Cancer Awareness, a research project. Not a medical device.</span></div>
+</div>
+  </div>
+</footer>
+
+
+
+<nav class="actionbar" aria-label="Quick actions">
+  <a class="btn btn--primary" href="/test">Check a photo</a>
+</nav>
+
+<script type="module" src="/static/assets/system.js"></script>
+<script type="module" src="/static/assets/motion/motion.js"></script>
+<script type="module" src="/static/assets/layout/layout.js"></script>
+<script type="module" src="/static/assets/diagrams/mount.js"></script>
+
+</body>
+</html>

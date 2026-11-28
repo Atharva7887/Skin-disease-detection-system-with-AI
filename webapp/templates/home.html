@@ -113,7 +113,7 @@
   <div class="wrap">
     <div class="section-head"><h2 id="faq-h">Questions before you upload</h2></div>
     <div class="faq">
-      <div class="faq__item"><h3>Is my photo kept?</h3><p>No. It is read in memory, never saved and never sent to another service.</p></div>
+      <div class="faq__item"><h3>Is my photo kept?</h3><p>{% if static_site %}No. The models run in your browser, so the photo never leaves your device.{% else %}No. It is read in memory, never saved and never sent to another service.{% endif %}</p></div>
       <div class="faq__item"><h3>Does "Not flagged" mean the spot is fine?</h3><p>No. The tool misses about one melanoma in ten. A new, changing or worrying spot should be seen by a clinician whatever the result.</p></div>
       <div class="faq__item"><h3>Which photos work?</h3><p>Sharp, close and well lit, the spot filling most of the frame.</p></div>
       <div class="faq__item desk"><h3>Who built this screening tool, and where is its code?</h3><p><a class="link" href="https://github.com/Atharva7887/Skin-disease-detection-system-with-AI">The code, the tests and the model card</a> behind every figure on this page are public on GitHub. It is a personal research project.</p></div>
