@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "rule": "GPU mode is enabled only if the WebGPU run gives the same top class, risk flag and scope-gate decision as the Python app on >= 99% of the test images (rule fixed before the run)",
+  "images": "112: 100 HAM10000 validation photos (random sample, seed 11), 6 more validation photos, the 4 bundled samples, 1 noise image and 1 synthetic screenshot",
+  "reference": "Python app pipeline (PyTorch, float32, TF32 off), same images",
+  "browser": "Chromium, WebGPU on an Intel integrated GPU (xe-lpg), onnxruntime-web 1.20.1",
+  "same_decision": "112/112",
+  "refused_by_both": 8,
+  "max_probability_diff": 0.0026,
+  "max_gate_score_diff": 0.0093,
+  "gate_threshold": 1.7225,
+  "median_seconds_per_photo": 1.43,
+  "first_photo_seconds": 9.1,
+  "date": "2026-11-28",
+  "cpu_fallback": {
+    "browser": "same Chromium, WebAssembly, 4 threads",
+    "same_decision": "112/112",
+    "max_probability_diff": 0.0026,
+    "max_gate_score_diff": 0.0093,
+    "median_seconds_per_photo": 2.1
+  }
+}

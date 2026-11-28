@@ -115,7 +115,7 @@ function runLocal(file) {
   return window.LocalScreen.predict(file, (stage, frac, total) => {
     if (stage === "download") setRun("on", frac * 70, `Downloading the models, once: ${mb(frac * total)} of ${mb(total)} MB`);
     else if (stage === "scope") setRun("busy", null, "Checking the photo is in scope");
-    else if (stage === "models") setRun("busy", null, "Three models looking eight ways, in your browser");
+    else if (stage === "models") setRun("busy", null, frac === "gpu" ? "Three models looking eight ways, on your GPU" : "Three models looking eight ways, in your browser");
   });
 }
 

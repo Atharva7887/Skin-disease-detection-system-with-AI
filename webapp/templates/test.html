@@ -138,9 +138,8 @@
 {% endblock %}
 {% block scripts %}
 {% if static_site %}
-<script src="{{ url_for('static', filename='vendor/ort/ort.min.js') }}"></script>
-<script src="{{ url_for('static', filename='browser/screen.js') }}"></script>
+<script src="{{ static_v('browser/screen.js') }}"></script>
 {% endif %}
-<script src="{{ url_for('static', filename='test.js') }}"></script>
+<script src="{{ static_v('test.js') }}"></script>
 {% if not static_site %}<script src="{{ url_for('static', filename='assistant.js') }}"></script>{% endif %}
 {% endblock %}

@@ -109,9 +109,15 @@ scope gate, calibration and the same written flag rule. The photo never leaves t
 * **Agreement with the Python app.** On 150 HAM10000 validation photos the published models gave the same top class,
   the same flag and the same scope-gate decision as PyTorch on every photo (largest probability difference 0.0004;
   [`site/static/models/export_report.json`](site/static/models/export_report.json)). The full browser pipeline
-  matched the Python app on 12 test images (4 samples, 6 validation photos, 2 that must be refused): same class,
-  flag and refusals, probabilities within 0.0014.
-* **Speed.** About 2-3 s per photo in Chrome on a laptop (4 threads), after the one-time download.
+  matched the Python app on every test image (see GPU or CPU below).
+* **GPU or CPU.** Where the browser supports WebGPU, the models run on the visitor's GPU; otherwise on the CPU
+  (WebAssembly, up to 4 threads), automatically. GPU mode was switched on only after it passed a fixed rule (same
+  decision as the Python app on at least 99% of test images): on 112 images (100 HAM10000 validation photos, the
+  samples and images that must be refused) both modes gave the same class, flag and refusal as the Python app on
+  **112/112**, probabilities within 0.0026 ([`results/webgpu_check.json`](results/webgpu_check.json)).
+* **Speed** (after the one-time download), Chrome on a laptop: **1.4 s** per photo on an Intel integrated GPU,
+  2.1 s on the CPU; the first check of a visit takes a few seconds more while the GPU compiles its shaders.
+* Scripts and model files are fetched with a content hash in the URL, so an update is never run from a stale cache.
 * The guided check and the question box need the Python server, so the static site leaves them out.
 
 ### Deploy the full app (Google Cloud Run, CPU)

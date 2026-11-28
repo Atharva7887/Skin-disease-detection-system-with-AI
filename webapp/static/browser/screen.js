@@ -1,5 +1,7 @@
 // In-browser screening for the static site: the same pipeline as webapp/app.py's /api/predict, run with
-// onnxruntime-web so the photo never leaves the device. Each step mirrors its Python source:
+// onnxruntime-web so the photo never leaves the device. It runs on the visitor's GPU (WebGPU) when the browser has
+// one and site_meta.json enables it (set only after the GPU passed the agreement check), else on the CPU (WebAssembly).
+// Each step mirrors its Python source:
 //   scope gate      skinlesion/ood.py ScopeGate.decide   (kNN on each model's penultimate features, view 0)
 //   quality check   skinlesion/triage.py check_quality   (min side 64 px, greyscale std >= 5)
 //   preprocessing   torchvision Resize((224, 224)) on a PIL image = Pillow's antialiased bilinear resample
@@ -14,6 +16,16 @@
   let sessions = null;  // one onnxruntime InferenceSession per member
   let banks = null;     // unit-length float32 feature banks for the scope gate
   let loading = null;
+  let backend = null;   // "gpu" (WebGPU) or "cpu" (WebAssembly), once loaded
+
+  function loadScript(src) {
+    if (window.ort) return Promise.resolve();
+    return new Promise((ok, fail) => {
+      const s = document.createElement("script");
+      s.src = src; s.onload = ok; s.onerror = () => fail(new Error("Could not load " + src));
+      document.head.appendChild(s);
+    });
+  }
 
   // ---------------------------------------------------------------- downloads (with byte progress, cached)
   async function fetchBytes(url, onBytes) {
@@ -53,20 +65,47 @@
     if (sessions) return;
     if (loading) return loading;
     loading = (async () => {
-      meta = await (await fetch(BASE + "site_meta.json")).json();
-      const files = meta.members.map((m) => ({ url: BASE + m.file, bytes: m.bytes }))
-        .concat(meta.gate.banks.map((b) => ({ url: BASE + b.file, bytes: b.bytes })));
+      meta = await (await fetch(BASE + "site_meta.json", { cache: "no-cache" })).json();
+      // ?v=<content hash>: a re-exported model gets a new URL, so neither the HTTP cache nor the Cache API serves it stale
+      const files = meta.members.map((m) => ({ url: BASE + m.file + "?v=" + m.v, bytes: m.bytes }))
+        .concat(meta.gate.banks.map((b) => ({ url: BASE + b.file + "?v=" + b.v, bytes: b.bytes })));
+      try {  // drop cached copies of earlier model versions (they are large)
+        const c = await caches.open("skin-screening-models-v1");
+        const want = new Set(files.map((f) => new URL(f.url, location.href).href));
+        for (const req of await c.keys()) if (!want.has(req.url)) await c.delete(req);
+      } catch (e) { /* no Cache API: nothing to clean */ }
       const total = files.reduce((a, f) => a + f.bytes, 0);
       let got = 0;
       const tick = (n) => { got += n; onProgress && onProgress(Math.min(got / total, 1), total); };
       const blobs = [];
       for (const f of files) blobs.push(await fetchBytes(f.url, tick));
+      // GPU (WebGPU) when the browser has it and site_meta.json says it passed the agreement check against the
+      // Python app; otherwise the CPU (WebAssembly, up to 4 threads). ?backend=cpu|gpu forces one, for testing.
+      const forced = new URLSearchParams(location.search).get("backend");
+      let useGpu = forced ? forced === "gpu" : !!meta.webgpu;
+      let adapter = null;
+      if (useGpu) {
+        try { adapter = navigator.gpu && (await navigator.gpu.requestAdapter({ powerPreference: "high-performance" })); }
+        catch (e) { adapter = null; }
+      }
+      useGpu = useGpu && !!adapter;
+      await loadScript("/static/vendor/ort/" + (useGpu ? "ort.webgpu.min.js" : "ort.min.js"));
+      if (useGpu) ort.env.webgpu.powerPreference = "high-performance";  // a laptop's discrete GPU when it has one
       ort.env.wasm.wasmPaths = "/static/vendor/ort/";
       ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
-      const made = [];
-      for (let i = 0; i < meta.members.length; i++) {
-        made.push(await ort.InferenceSession.create(blobs[i], { executionProviders: ["wasm"], graphOptimizationLevel: "all" }));
+      const create = async (eps) => {
+        const out = [];
+        for (let i = 0; i < meta.members.length; i++) {
+          out.push(await ort.InferenceSession.create(blobs[i], { executionProviders: eps, graphOptimizationLevel: "all" }));
+        }
+        return out;
+      };
+      let made;
+      if (useGpu) {
+        try { made = await create(["webgpu"]); backend = "gpu"; }
+        catch (e) { console.warn("WebGPU unavailable, using the CPU:", e); made = null; }
       }
+      if (!made) { made = await create(["wasm"]); backend = "cpu"; }
       banks = meta.gate.banks.map((b, j) => {
         const raw = blobs[meta.members.length + j];
         const bank = f16ToF32(new Uint16Array(raw.buffer, raw.byteOffset, raw.byteLength / 2));
@@ -213,7 +252,7 @@
     const raw = new Float64Array(K), feats = [];
     for (let m = 0; m < sessions.length; m++) {
       const mem = meta.members[m];
-      if (m === 0) say("models");
+      if (m === 0) say("models", backend);
       const x = views(resizeRGB(img, mem.img_size), mem.img_size, mem.mean, mem.std);
       const out = await sessions[m].run({ input: new ort.Tensor("float32", x, [8, 3, mem.img_size, mem.img_size]) });
       const p = softmaxMean(out.logits.data, 8, K);
@@ -252,9 +291,9 @@
     return {
       predictions, risk, concern_probability: r4(concern), needs_review: risk !== "low" || topRaw < 0.5,
       explanation: parts.join(" "), disclaimer: t.disclaimer, info: meta.class_info[top.code] || null,
-      scope: { score: r4(score), threshold: r4(g.threshold) },
+      scope: { score: r4(score), threshold: r4(g.threshold) }, backend,
     };
   }
 
-  window.LocalScreen = { predict, load };
+  window.LocalScreen = { predict, load, backend: () => backend };
 })();

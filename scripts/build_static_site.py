@@ -13,6 +13,7 @@ Netlify publishes site/ as it is (netlify.toml); nothing is built on Netlify.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -27,6 +28,15 @@ SITE = ROOT / "site"
 MODELS = SITE / "static" / "models"
 PAGES = {"/": "index.html", "/learn": "learn/index.html", "/technical": "technical/index.html",
          "/build": "build/index.html", "/contact": "contact/index.html", "/test": "test/index.html"}
+
+
+def short_hash(f: Path) -> str:
+    return hashlib.sha256(f.read_bytes()).hexdigest()[:10]
+
+
+def webgpu_check() -> dict:
+    f = ROOT / "results/webgpu_check.json"
+    return json.loads(f.read_text()) if f.is_file() else {}
 
 
 def site_meta() -> dict:
@@ -45,14 +55,15 @@ def site_meta() -> dict:
     for i, b in enumerate(gate.banks):  # in member order
         f = MODELS / f"gate_{i}.bin"
         b.astype("<f2").tofile(f)
-        banks.append({"file": f.name, "bytes": f.stat().st_size, "dim": int(b.shape[1]), "rows": int(b.shape[0])})
+        banks.append({"file": f.name, "bytes": f.stat().st_size, "dim": int(b.shape[1]), "rows": int(b.shape[0]), "v": short_hash(f)})
 
     def explain(risk: str) -> str:
         s = _template_explanation({"predictions": [{"name": "X", "probability": 0.5}], "risk": risk})
         return s.split(").", 1)[1].strip()  # drop the first sentence (built in JS)
 
     return {
-        "members": [{k: m[k] for k in ("name", "file", "img_size", "mean", "std", "bytes")} for m in report["members"]],
+        "members": [{**{k: m[k] for k in ("name", "file", "img_size", "mean", "std", "bytes")}, "v": short_hash(MODELS / m["file"])}
+                    for m in report["members"]],
         "classes": report["classes"],
         "class_names": CLASS_NAMES,
         "class_info": CLASS_INFO,
@@ -61,6 +72,9 @@ def site_meta() -> dict:
         "texts": {"out_of_scope": OUT_OF_SCOPE_MESSAGE, "disclaimer": DISCLAIMER,
                   "explain_high": explain("high"), "explain_elevated": explain("elevated"), "explain_low": explain("low")},
         "agreement_vs_pytorch": report.get("agreement_vs_pytorch"),
+        # GPU mode only if the WebGPU run passed the agreement check against the Python app (results/webgpu_check.json)
+        "webgpu": webgpu_check().get("passed", False),
+        "webgpu_check": webgpu_check(),
     }
 
 

@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -12,7 +13,7 @@ import time
 from collections import defaultdict, deque
 from pathlib import Path
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, url_for
 from PIL import Image, UnidentifiedImageError
 
 from langgraph.types import Command
@@ -79,6 +80,13 @@ def create_app(predict=None, model_path: str | None = None, llm=None,
     are injectable for tests. Without them the LLM features use ANTHROPIC_API_KEY if set."""
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
+
+    @app.template_global()
+    def static_v(filename: str) -> str:
+        """Static URL with a content hash (?v=...), so a changed script never runs from a stale browser cache."""
+        f = Path(app.static_folder) / filename
+        v = hashlib.sha256(f.read_bytes()).hexdigest()[:10] if f.is_file() else "0"
+        return url_for("static", filename=filename, v=v)
 
     graph = None
     load_error = None
