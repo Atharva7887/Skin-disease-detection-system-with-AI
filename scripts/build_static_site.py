@@ -3,7 +3,7 @@
 Renders every page with the Flask app (static_site=True: the photo check uses static/browser/screen.js instead of
 /api/predict, and the server-only features, the guided check and the question box, are left out), copies
 webapp/static, and writes the browser-side inputs to site/static/models:
-  convnextv2.onnx, effnetv2s.onnx, maxvit.onnx   int8 models from scripts/export_onnx.py (run that first)
+  convnextv2.onnx, effnetv2s.onnx, maxvit.onnx   fp16-weight models from scripts/export_onnx.py (run that first)
   gate_<i>.bin                                    the scope gate's feature banks (float16 unit rows)
   site_meta.json                                  preprocessing, classes, calibration, gate statistics, texts
 
@@ -82,9 +82,11 @@ def main() -> None:
     if not (MODELS / "export_report.json").is_file():
         sys.exit("Run scripts/export_onnx.py first (no site/static/models/export_report.json).")
     os.environ.pop("ANTHROPIC_API_KEY", None)  # the question box needs a server; keep it out of the static pages
+    os.environ.pop("MODEL_PATH", None)
     from webapp.app import create_app
 
-    app = create_app()
+    # the browser runs the first (v2) ensemble: its ONNX files, calibration, scope gate and model card
+    app = create_app(profile="v2")
     app.jinja_env.globals["static_site"] = True
 
     # pages

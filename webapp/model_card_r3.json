@@ -1,0 +1,434 @@
+{
+  "generated": "2026-11-29",
+  "eval_sets": {
+    "isic2018": "ISIC 2018 Task 3 test set: 1,511 independent dermoscopy images, never used for training or model selection.",
+    "holdout": "HAM10000 test split: 1,002 images from lesions that are not in the training data."
+  },
+  "inference": {
+    "tta": "average over 8 flips/rotations of the image",
+    "ensemble": "mean of the three models' probabilities",
+    "calibration": "temperature 0.49 fitted on the HAM10000 validation split (1002 images); changes the displayed percentage only, never the predicted class, and never the risk flag (defined on raw probabilities)"
+  },
+  "models": [
+    {
+      "arch": "convnextv2_tiny.fcmae_ft_in22k_in1k",
+      "params_millions": 27.9,
+      "checkpoint": "models/convnextv2_combined/best.pt",
+      "isic2018": {
+        "accuracy": 0.8466,
+        "balanced_accuracy": 0.7475,
+        "macro_f1": 0.766,
+        "melanoma_recall": 0.5906
+      },
+      "holdout": {
+        "accuracy": 0.8503,
+        "balanced_accuracy": 0.721,
+        "macro_f1": 0.7215,
+        "melanoma_recall": 0.5714
+      },
+      "training": null
+    },
+    {
+      "arch": "tf_efficientnetv2_m.in21k_ft_in1k",
+      "params_millions": 52.9,
+      "checkpoint": "models/r3_effv2m_448/best.pt",
+      "isic2018": {
+        "accuracy": 0.8816,
+        "balanced_accuracy": 0.8165,
+        "macro_f1": 0.822,
+        "melanoma_recall": 0.6316
+      },
+      "holdout": {
+        "accuracy": 0.8673,
+        "balanced_accuracy": 0.7662,
+        "macro_f1": 0.7438,
+        "melanoma_recall": 0.5
+      },
+      "training": {
+        "epochs_run": 12,
+        "minutes": 35
+      }
+    },
+    {
+      "arch": "eva02_base_patch14_448.mim_in22k_ft_in22k_in1k",
+      "params_millions": 86.4,
+      "checkpoint": "models/r3_eva02_b448/best.pt",
+      "isic2018": {
+        "accuracy": 0.8816,
+        "balanced_accuracy": 0.8061,
+        "macro_f1": 0.8189,
+        "melanoma_recall": 0.6784
+      },
+      "holdout": {
+        "accuracy": 0.8802,
+        "balanced_accuracy": 0.8558,
+        "macro_f1": 0.8467,
+        "melanoma_recall": 0.625
+      },
+      "training": {
+        "epochs_run": 15,
+        "minutes": 88
+      }
+    }
+  ],
+  "ensemble": {
+    "calibration": {
+      "isic2018": {
+        "accuracy": 0.8935,
+        "raw": {
+          "mean_confidence": 0.6772,
+          "ece": 0.2163,
+          "nll": 0.5384
+        },
+        "calibrated": {
+          "mean_confidence": 0.9136,
+          "ece": 0.0339,
+          "nll": 0.36
+        }
+      },
+      "holdout": {
+        "accuracy": 0.8832,
+        "raw": {
+          "mean_confidence": 0.6723,
+          "ece": 0.2122,
+          "nll": 0.5506
+        },
+        "calibrated": {
+          "mean_confidence": 0.9127,
+          "ece": 0.0345,
+          "nll": 0.374
+        }
+      }
+    },
+    "isic2018": {
+      "accuracy": 0.8935,
+      "balanced_accuracy": 0.8324,
+      "macro_f1": 0.8423,
+      "melanoma_recall": 0.6784,
+      "n_images": 1512,
+      "per_class": {
+        "akiec": {
+          "name": "Actinic keratoses / intraepithelial carcinoma",
+          "precision": 0.717,
+          "recall": 0.767,
+          "f1-score": 0.742,
+          "support": 43
+        },
+        "bcc": {
+          "name": "Basal cell carcinoma",
+          "precision": 0.891,
+          "recall": 0.882,
+          "f1-score": 0.886,
+          "support": 93
+        },
+        "bkl": {
+          "name": "Benign keratosis-like lesions",
+          "precision": 0.925,
+          "recall": 0.793,
+          "f1-score": 0.854,
+          "support": 217
+        },
+        "df": {
+          "name": "Dermatofibroma",
+          "precision": 0.875,
+          "recall": 0.795,
+          "f1-score": 0.833,
+          "support": 44
+        },
+        "mel": {
+          "name": "Melanoma",
+          "precision": 0.739,
+          "recall": 0.678,
+          "f1-score": 0.707,
+          "support": 171
+        },
+        "nv": {
+          "name": "Melanocytic nevi",
+          "precision": 0.921,
+          "recall": 0.968,
+          "f1-score": 0.944,
+          "support": 909
+        },
+        "vasc": {
+          "name": "Vascular lesions",
+          "precision": 0.917,
+          "recall": 0.943,
+          "f1-score": 0.93,
+          "support": 35
+        }
+      },
+      "confusion_matrix": [
+        [
+          33,
+          1,
+          0,
+          0,
+          8,
+          1,
+          0
+        ],
+        [
+          1,
+          82,
+          2,
+          2,
+          3,
+          3,
+          0
+        ],
+        [
+          6,
+          3,
+          172,
+          0,
+          17,
+          19,
+          0
+        ],
+        [
+          1,
+          0,
+          1,
+          35,
+          0,
+          7,
+          0
+        ],
+        [
+          1,
+          1,
+          7,
+          0,
+          116,
+          44,
+          2
+        ],
+        [
+          4,
+          5,
+          4,
+          2,
+          13,
+          880,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          33
+        ]
+      ]
+    },
+    "reliability": [
+      {
+        "low": 0.0,
+        "high": 0.5,
+        "n": 38,
+        "accuracy": 0.5
+      },
+      {
+        "low": 0.5,
+        "high": 0.7,
+        "n": 97,
+        "accuracy": 0.515
+      },
+      {
+        "low": 0.7,
+        "high": 0.9,
+        "n": 189,
+        "accuracy": 0.714
+      },
+      {
+        "low": 0.9,
+        "high": 0.97,
+        "n": 434,
+        "accuracy": 0.926
+      },
+      {
+        "low": 0.97,
+        "high": 1.0,
+        "n": 754,
+        "accuracy": 0.988
+      }
+    ],
+    "confident_nevus": {
+      "n": 824,
+      "n_melanoma": 17,
+      "share_melanoma": 0.021,
+      "n_melanoma_total": 171,
+      "melanomas_in_group": 0.099
+    },
+    "risk_flag": {
+      "rule": "HIGH if the top class is melanoma / basal cell carcinoma / actinic keratosis, or their combined probability is at least 20%",
+      "melanoma_flagged": 0.889,
+      "any_malignant_flagged": 0.938,
+      "nevus_flagged": 0.105,
+      "n_melanoma": 171,
+      "n_nevus": 909
+    },
+    "holdout": {
+      "accuracy": 0.8832,
+      "balanced_accuracy": 0.8184,
+      "macro_f1": 0.8118,
+      "melanoma_recall": 0.5625,
+      "n_images": 1002,
+      "per_class": {
+        "akiec": {
+          "name": "Actinic keratoses / intraepithelial carcinoma",
+          "precision": 0.742,
+          "recall": 0.719,
+          "f1-score": 0.73,
+          "support": 32
+        },
+        "bcc": {
+          "name": "Basal cell carcinoma",
+          "precision": 0.907,
+          "recall": 0.961,
+          "f1-score": 0.933,
+          "support": 51
+        },
+        "bkl": {
+          "name": "Benign keratosis-like lesions",
+          "precision": 0.843,
+          "recall": 0.782,
+          "f1-score": 0.811,
+          "support": 110
+        },
+        "df": {
+          "name": "Dermatofibroma",
+          "precision": 0.818,
+          "recall": 0.75,
+          "f1-score": 0.783,
+          "support": 12
+        },
+        "mel": {
+          "name": "Melanoma",
+          "precision": 0.663,
+          "recall": 0.562,
+          "f1-score": 0.609,
+          "support": 112
+        },
+        "nv": {
+          "name": "Melanocytic nevi",
+          "precision": 0.928,
+          "recall": 0.955,
+          "f1-score": 0.941,
+          "support": 671
+        },
+        "vasc": {
+          "name": "Vascular lesions",
+          "precision": 0.778,
+          "recall": 1.0,
+          "f1-score": 0.875,
+          "support": 14
+        }
+      },
+      "confusion_matrix": [
+        [
+          23,
+          1,
+          6,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          0,
+          49,
+          0,
+          0,
+          0,
+          0,
+          2
+        ],
+        [
+          6,
+          0,
+          86,
+          2,
+          6,
+          10,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          9,
+          1,
+          1,
+          0
+        ],
+        [
+          1,
+          0,
+          7,
+          0,
+          63,
+          39,
+          2
+        ],
+        [
+          1,
+          3,
+          3,
+          0,
+          23,
+          641,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          14
+        ]
+      ]
+    }
+  },
+  "hardware": {
+    "gpu": "NVIDIA RTX PRO 4500 Blackwell Server Edition",
+    "gpu_memory": "32623 MiB",
+    "driver": "595.112.07",
+    "cpu": "x86_64",
+    "logical_cpus": 128,
+    "ram_gb": "",
+    "os": "Linux 6.8.0-149-generic (#149-Ubuntu SMP PREEMPT_DYNAMIC Fri Oct 23 13:21:10 UTC 2026)"
+  },
+  "software": {
+    "python": "3.12.10",
+    "pytorch": "2.11.0+cu128",
+    "cuda": "12.8",
+    "torchvision": "0.26.0+cu128",
+    "timm": "1.0.30"
+  },
+  "training": {
+    "data": "HAM10000 (8,011 train images after a lesion-level split) + 14,885 ISIC 2019 images (train only); all HAM10000 and ISIC 2018 test images excluded from the extra data",
+    "input_size": "ConvNeXt-V2 tiny 224 x 224 (from the first ensemble); EfficientNetV2-M and EVA-02 Base 448 x 448",
+    "optimiser": "AdamW, weight decay 0.01, mixed precision; EVA-02: batch 16 x 2 gradient accumulation, layer-wise learning-rate decay 0.8",
+    "schedule": "2 epochs head-only warm-up, then full fine-tuning with cosine decay, 15 epochs; learning rate 1.5e-4 (EVA-02) / 2e-4 (EfficientNetV2-M)",
+    "loss": "cross-entropy, label smoothing 0.1, square-root inverse-frequency class weights",
+    "regularisation": "exponential moving average of the weights; stochastic depth 0.1 (EVA-02) / 0.2 (EfficientNetV2-M)",
+    "augmentation": "random resized crop, horizontal and vertical flips, rotation up to 30 degrees, colour jitter",
+    "model_selection": "best validation macro-F1 per model; members chosen by scripts/select_ensemble.py on the HAM10000 validation split (no ISIC 2018 data)",
+    "pretraining": "ConvNeXt-V2 tiny: ImageNet-22k then 1k; EfficientNetV2-M: ImageNet-21k then 1k; EVA-02 Base: masked image modelling, ImageNet-22k fine-tune then 1k",
+    "compute": "round-3 models trained on a rented 2x RTX PRO 4500 (RunPod)"
+  },
+  "classes": {
+    "akiec": "Actinic keratoses / intraepithelial carcinoma",
+    "bcc": "Basal cell carcinoma",
+    "bkl": "Benign keratosis-like lesions",
+    "df": "Dermatofibroma",
+    "mel": "Melanoma",
+    "nv": "Melanocytic nevi",
+    "vasc": "Vascular lesions"
+  }
+}

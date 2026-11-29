@@ -1,0 +1,22 @@
+{
+  "temperature": 0.49,
+  "members": [
+    "models/convnextv2_combined/best.pt",
+    "models/r3_effv2m_448/best.pt",
+    "models/r3_eva02_b448/best.pt"
+  ],
+  "tta": true,
+  "fitted_on": "HAM10000 validation split (1002 images)",
+  "fitted": "2026-11-29",
+  "val_before": {
+    "ece": 0.2342,
+    "nll": 0.5093,
+    "mean_confidence": 0.6746
+  },
+  "val_after": {
+    "ece": 0.0264,
+    "nll": 0.2977,
+    "mean_confidence": 0.9126
+  },
+  "val_accuracy": 0.9082
+}

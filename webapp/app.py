@@ -26,26 +26,64 @@ from skinlesion.info import CLASS_INFO, PRECAUTIONS
 from skinlesion.llm import build_chat_graph, get_llm, known_codes, make_explainer
 from skinlesion.triage import build_graph, run_triage
 
-# Three-model ensemble. ConvNeXt-V2 goes FIRST: the Grad-CAM heatmap is drawn from the first model.
-DEFAULT_MODEL_PATH = ",".join([
-    "models/convnextv2_combined/best.pt",
-    "models/effnetv2s_combined/best.pt",
-    "models/maxvit_combined/best.pt",
-])
-CALIBRATION_FILE = Path(__file__).with_name("calibration.json")
-CARD_FILE = Path(__file__).with_name("model_card.json")
+# Ensemble profiles. Each has its own calibration, model card, scope-gate evaluation, speed benchmark and scope
+# gate (files carry the profile suffix), so both can be served and the numbers on the pages always belong to the
+# models that are loaded. ConvNeXt-V2 tiny goes FIRST in both: the Grad-CAM heatmap is drawn from the first model.
+#   v2: the first ensemble (224 px). The free static site runs it in the browser (ONNX, ~158 MB).
+#   r3: round 3, selected on validation (scripts/select_ensemble.py): ConvNeXt-V2 tiny + EfficientNetV2-M 448
+#       + EVA-02 Base 448. Too large for the browser; served by the Python app.
+PROFILES = {
+    "v2": {"suffix": "", "members": [
+        "models/convnextv2_combined/best.pt",
+        "models/effnetv2s_combined/best.pt",
+        "models/maxvit_combined/best.pt",
+    ]},
+    "r3": {"suffix": "_r3", "members": [
+        "models/convnextv2_combined/best.pt",
+        "models/r3_effv2m_448/best.pt",
+        "models/r3_eva02_b448/best.pt",
+    ]},
+}
+DEFAULT_PROFILE = "r3"
+DEFAULT_MODEL_PATH = ",".join(PROFILES[DEFAULT_PROFILE]["members"])
+WEBAPP = Path(__file__).parent
 
 
-OOD_FILE = Path(__file__).with_name("ood_eval.json")
-BENCH_FILE = Path(__file__).with_name("benchmark.json")
+def profile_files(profile: str) -> dict[str, Path]:
+    sfx = PROFILES[profile]["suffix"]
+    return {"calibration": WEBAPP / f"calibration{sfx}.json", "card": WEBAPP / f"model_card{sfx}.json",
+            "ood": WEBAPP / f"ood_eval{sfx}.json", "bench": WEBAPP / f"benchmark{sfx}.json",
+            "gate": WEBAPP.parent / f"models/ood_knn{sfx}.npz"}
+
+
+def resolve_profile(profile: str | None) -> str:
+    """ENSEMBLE env var or argument; r3 falls back to v2 when its checkpoints are not on disk."""
+    name = profile or os.getenv("ENSEMBLE", DEFAULT_PROFILE)
+    if name not in PROFILES:
+        raise ValueError(f"unknown ENSEMBLE {name!r}; choose from {sorted(PROFILES)}")
+    if name != "v2" and not all((WEBAPP.parent / m).is_file() for m in PROFILES[name]["members"]):
+        return "v2"
+    return name
 
 
 def load_json(path: Path) -> dict | None:
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
 
 
-def load_card() -> dict | None:
-    return load_json(CARD_FILE)
+ARCH_NAMES = [("convnextv2_tiny", "ConvNeXt-V2"), ("tf_efficientnetv2_s", "EfficientNetV2-S"),
+              ("tf_efficientnetv2_m", "EfficientNetV2-M"), ("maxvit_tiny", "MaxViT"), ("eva02_base", "EVA-02"),
+              ("convnextv2_base", "ConvNeXt-V2 Base")]
+
+
+def model_names(card: dict | None) -> list[str]:
+    """Display names of the loaded ensemble's models, in member order (falls back to the v2 names)."""
+    if not card:
+        return ["ConvNeXt-V2", "EfficientNetV2-S", "MaxViT"]
+    return [next((n for k, n in ARCH_NAMES if m["arch"].startswith(k)), m["arch"]) for m in card["models"]]
+
+
+def load_card(profile: str = "v2") -> dict | None:
+    return load_json(profile_files(profile)["card"])
 
 
 def performance_note(card: dict | None) -> str:
@@ -58,12 +96,10 @@ def performance_note(card: dict | None) -> str:
             "A result that is not flagged is not a reassurance.")
 
 
-def load_calibration(paths: list[str]) -> dict | None:
+def load_calibration(paths: list[str], path: Path | None = None) -> dict | None:
     """Temperature fitted by scripts/fit_calibration.py, used only if it was fitted for these exact checkpoints."""
-    if not CALIBRATION_FILE.is_file():
-        return None
-    cal = json.loads(CALIBRATION_FILE.read_text(encoding="utf-8"))
-    return cal if set(cal.get("members", [])) == set(paths) else None
+    cal = load_json(path or profile_files(DEFAULT_PROFILE)["calibration"])
+    return cal if cal and set(cal.get("members", [])) == set(paths) else None
 
 
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
@@ -75,9 +111,12 @@ CHAT_LIMIT, CHAT_WINDOW = 10, 60  # requests per client per window (seconds)
 
 def create_app(predict=None, model_path: str | None = None, llm=None,
                explainer=None, chat_graph=None, heatmap_fn=None, scope_fn=None,
-               assistant_graph=None, session_manager=None) -> Flask:
+               assistant_graph=None, session_manager=None, profile: str | None = None) -> Flask:
     """``predict`` (callable(image, top_k) -> list[dict]), ``explainer`` and ``chat_graph``
-    are injectable for tests. Without them the LLM features use ANTHROPIC_API_KEY if set."""
+    are injectable for tests. Without them the LLM features use ANTHROPIC_API_KEY if set.
+
+    ``profile`` (or the ENSEMBLE env var) picks the ensemble and its numbers: "r3" (default) or "v2". An explicit
+    ``model_path`` / MODEL_PATH wins; the profile files are then used only if its members match one profile."""
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
 
@@ -90,24 +129,38 @@ def create_app(predict=None, model_path: str | None = None, llm=None,
 
     graph = None
     load_error = None
+    explicit = model_path or os.getenv("MODEL_PATH")
+    if explicit:
+        paths = [x.strip() for x in explicit.split(",") if x.strip()]
+        profile = next((n for n, pr in PROFILES.items() if set(pr["members"]) == set(paths)), None)
+    else:
+        profile = resolve_profile(profile)
+        paths = PROFILES[profile]["members"]
+    files = profile_files(profile) if profile else {}
     if predict is None:
-        path = model_path or os.getenv("MODEL_PATH", DEFAULT_MODEL_PATH)
-        paths = [x.strip() for x in path.split(",") if x.strip()]
+        path = ",".join(paths)
         if paths and all(os.path.isfile(x) for x in paths):
             import torch
             from skinlesion.predict import Predictor
-            cal = load_calibration(paths)
+            cal = load_calibration(paths, files.get("calibration", WEBAPP / "_none.json"))
             use_tta = os.getenv("TTA", "1") == "1"  # 8-view averaging, ~8x compute; the documented numbers assume it
             predictor = Predictor(path, tta=use_tta, temperature=cal["temperature"] if cal else 1.0,
-                                  scope_gate=os.getenv("OOD_GATE", "models/ood_knn.npz"))
-            app.logger.info("loaded %d model(s); TTA=%s; temperature=%s", len(paths), use_tta, predictor.temperature)
+                                  scope_gate=os.getenv("OOD_GATE") or files.get("gate"))
+            app.logger.info("ensemble %s: %d model(s); TTA=%s; temperature=%s", profile or "custom", len(paths), use_tta,
+                            predictor.temperature)
             predict, heatmap_fn = predictor.predict, predictor.heatmap
             if predictor.scope_gate is not None:
                 scope_fn = predictor.check_scope
-            app.logger.info("out-of-scope gate: %s", "on" if scope_fn else "off (no matching models/ood_knn.npz)")
+            app.logger.info("out-of-scope gate: %s", "on" if scope_fn else "off (no gate file fitted for these models)")
         else:
             load_error = f"Model file not found at '{path}'. Train one with train.py or set MODEL_PATH."
-    card = load_card()
+    def profile_card() -> dict | None:
+        return load_card(profile) if profile else None
+
+    def ood_and_bench() -> dict:
+        return {"ood": load_json(files["ood"]) if files else None, "bench": load_json(files["bench"]) if files else None}
+
+    card = profile_card()
     note = performance_note(card)
     llm = llm or get_llm()
     explainer = explainer or make_explainer(llm)
@@ -138,16 +191,19 @@ def create_app(predict=None, model_path: str | None = None, llm=None,
     def page(template, **ctx):
         return render_template(template, disclaimer=DISCLAIMER, performance_note=note, ready=graph is not None,
                                precautions=PRECAUTIONS, info=CLASS_INFO,
-                               chat_enabled=chat_graph is not None, **ctx)
+                               chat_enabled=chat_graph is not None, profile=profile,
+                               card_v2=load_json(profile_files("v2")["card"]), model_names=model_names(card), **ctx)
 
     @app.get("/")
     def home():
-        return page("home.html", card=load_card(), ood=load_json(OOD_FILE), bench=load_json(BENCH_FILE),
-                    out_of_scope=OUT_OF_SCOPE_MESSAGE)
+        return page("home.html", card=profile_card(), **ood_and_bench(), out_of_scope=OUT_OF_SCOPE_MESSAGE)
 
     @app.get("/build")
     def build():
-        return page("build.html", card=load_card(), ood=load_json(OOD_FILE), bench=load_json(BENCH_FILE))
+        # the build page documents how the first (v2) ensemble was made, step by step; round 3 is its last entry
+        v2 = profile_files("v2")
+        return page("build.html", card=load_card("v2"), ood=load_json(v2["ood"]), bench=load_json(v2["bench"]),
+                    card_now=profile_card() if profile == "r3" else None)
 
     @app.get("/test")
     def take_test():
@@ -156,11 +212,11 @@ def create_app(predict=None, model_path: str | None = None, llm=None,
 
     @app.get("/learn")
     def learn():
-        return page("learn.html")
+        return page("learn.html", card=profile_card())
 
     @app.get("/technical")
     def technical():
-        return page("technical.html", card=load_card())
+        return page("technical.html", card=profile_card())
 
     @app.get("/contact")
     def contact():

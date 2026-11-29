@@ -1,0 +1,419 @@
+{
+ "dataset": "PAD-UFES-20 (Pacheco et al. 2020), 2,298 smartphone photos, CC BY 4.0; test only. Mapping ACK->akiec, BCC->bcc, MEL->mel, NEV->nv, SEK->bkl; SCC has no class and counts only in flag rates.",
+ "v2": {
+  "members": [
+   "models/convnextv2_combined/best.pt",
+   "models/effnetv2s_combined/best.pt",
+   "models/maxvit_combined/best.pt"
+  ],
+  "n_images": 2298,
+  "scope_gate_refused": {
+   "all": {
+    "rate": 0.7972,
+    "n": 2298
+   },
+   "ACK": {
+    "rate": 0.9288,
+    "n": 730
+   },
+   "BCC": {
+    "rate": 0.8426,
+    "n": 845
+   },
+   "MEL": {
+    "rate": 0.5577,
+    "n": 52
+   },
+   "NEV": {
+    "rate": 0.4057,
+    "n": 244
+   },
+   "SCC": {
+    "rate": 0.8333,
+    "n": 192
+   },
+   "SEK": {
+    "rate": 0.6553,
+    "n": 235
+   }
+  },
+  "accuracy_mapped_classes": 0.3965,
+  "balanced_accuracy_mapped_classes": 0.4813,
+  "recall_by_class": {
+   "ACK": 0.1315,
+   "BCC": 0.445,
+   "MEL": 0.4038,
+   "NEV": 0.7541,
+   "SEK": 0.6723
+  },
+  "predicted_class_counts": {
+   "akiec": 195,
+   "bcc": 526,
+   "bkl": 871,
+   "df": 12,
+   "mel": 221,
+   "nv": 410,
+   "vasc": 63
+  },
+  "flags_all_photos": {
+   "melanoma_flagged": {
+    "rate": 0.8462,
+    "n": 52
+   },
+   "skin_cancer_flagged": {
+    "rate": 0.9311,
+    "n": 1089
+   },
+   "scc_flagged": {
+    "rate": 0.8906,
+    "n": 192
+   },
+   "bcc_flagged": {
+    "rate": 0.9456,
+    "n": 845
+   },
+   "ack_flagged": {
+    "rate": 0.8753,
+    "n": 730
+   },
+   "nevus_false_alarms": {
+    "rate": 0.2828,
+    "n": 244
+   },
+   "sek_false_alarms": {
+    "rate": 0.4553,
+    "n": 235
+   }
+  },
+  "flags_gate_accepted": {
+   "melanoma_flagged": {
+    "rate": 0.7391,
+    "n": 23
+   },
+   "skin_cancer_flagged": {
+    "rate": 0.8777,
+    "n": 188
+   },
+   "scc_flagged": {
+    "rate": 0.8125,
+    "n": 32
+   },
+   "bcc_flagged": {
+    "rate": 0.9173,
+    "n": 133
+   },
+   "ack_flagged": {
+    "rate": 0.8269,
+    "n": 52
+   },
+   "nevus_false_alarms": {
+    "rate": 0.0966,
+    "n": 145
+   },
+   "sek_false_alarms": {
+    "rate": 0.1852,
+    "n": 81
+   }
+  },
+  "by_fitzpatrick": {
+   "type_1": {
+    "n": 153,
+    "accuracy_mapped": {
+     "rate": 0.365,
+     "n": 137
+    },
+    "skin_cancer_flagged": {
+     "rate": 0.9083,
+     "n": 120
+    },
+    "nevus_false_alarms": {
+     "rate": 0.5,
+     "n": 4
+    }
+   },
+   "type_2": {
+    "n": 876,
+    "accuracy_mapped": {
+     "rate": 0.4227,
+     "n": 750
+    },
+    "skin_cancer_flagged": {
+     "rate": 0.9246,
+     "n": 663
+    },
+    "nevus_false_alarms": {
+     "rate": 0.2647,
+     "n": 34
+    }
+   },
+   "type_3": {
+    "n": 392,
+    "accuracy_mapped": {
+     "rate": 0.3862,
+     "n": 347
+    },
+    "skin_cancer_flagged": {
+     "rate": 0.9559,
+     "n": 272
+    },
+    "nevus_false_alarms": {
+     "rate": 0.375,
+     "n": 24
+    }
+   },
+   "type_4": {
+    "n": 62,
+    "accuracy_mapped": {
+     "rate": 0.4068,
+     "n": 59
+    },
+    "skin_cancer_flagged": {
+     "rate": 0.931,
+     "n": 29
+    },
+    "nevus_false_alarms": {
+     "rate": 0.25,
+     "n": 12
+    }
+   },
+   "type_5": {
+    "n": 10,
+    "accuracy_mapped": {
+     "rate": 0.5,
+     "n": 8
+    },
+    "skin_cancer_flagged": {
+     "rate": 1.0,
+     "n": 5
+    },
+    "nevus_false_alarms": {
+     "rate": 1.0,
+     "n": 1
+    }
+   },
+   "type_6": {
+    "n": 1,
+    "accuracy_mapped": {
+     "rate": 1.0,
+     "n": 1
+    },
+    "skin_cancer_flagged": {
+     "rate": null,
+     "n": 0
+    },
+    "nevus_false_alarms": {
+     "rate": null,
+     "n": 0
+    }
+   }
+  }
+ },
+ "r3": {
+  "members": [
+   "models/convnextv2_combined/best.pt",
+   "models/r3_effv2m_448/best.pt",
+   "models/r3_eva02_b448/best.pt"
+  ],
+  "n_images": 2298,
+  "scope_gate_refused": {
+   "all": {
+    "rate": 0.8725,
+    "n": 2298
+   },
+   "ACK": {
+    "rate": 0.9808,
+    "n": 730
+   },
+   "BCC": {
+    "rate": 0.9385,
+    "n": 845
+   },
+   "MEL": {
+    "rate": 0.6731,
+    "n": 52
+   },
+   "NEV": {
+    "rate": 0.4549,
+    "n": 244
+   },
+   "SCC": {
+    "rate": 0.9844,
+    "n": 192
+   },
+   "SEK": {
+    "rate": 0.6851,
+    "n": 235
+   }
+  },
+  "accuracy_mapped_classes": 0.4316,
+  "balanced_accuracy_mapped_classes": 0.5004,
+  "recall_by_class": {
+   "ACK": 0.1658,
+   "BCC": 0.5018,
+   "MEL": 0.4038,
+   "NEV": 0.7582,
+   "SEK": 0.6723
+  },
+  "predicted_class_counts": {
+   "akiec": 241,
+   "bcc": 586,
+   "bkl": 695,
+   "df": 12,
+   "mel": 276,
+   "nv": 434,
+   "vasc": 54
+  },
+  "flags_all_photos": {
+   "melanoma_flagged": {
+    "rate": 0.7308,
+    "n": 52
+   },
+   "skin_cancer_flagged": {
+    "rate": 0.944,
+    "n": 1089
+   },
+   "scc_flagged": {
+    "rate": 0.9219,
+    "n": 192
+   },
+   "bcc_flagged": {
+    "rate": 0.9621,
+    "n": 845
+   },
+   "ack_flagged": {
+    "rate": 0.9219,
+    "n": 730
+   },
+   "nevus_false_alarms": {
+    "rate": 0.2336,
+    "n": 244
+   },
+   "sek_false_alarms": {
+    "rate": 0.417,
+    "n": 235
+   }
+  },
+  "flags_gate_accepted": {
+   "melanoma_flagged": {
+    "rate": 0.5294,
+    "n": 17
+   },
+   "skin_cancer_flagged": {
+    "rate": 0.7639,
+    "n": 72
+   },
+   "scc_flagged": {
+    "rate": 0.6667,
+    "n": 3
+   },
+   "bcc_flagged": {
+    "rate": 0.8462,
+    "n": 52
+   },
+   "ack_flagged": {
+    "rate": 1.0,
+    "n": 14
+   },
+   "nevus_false_alarms": {
+    "rate": 0.0752,
+    "n": 133
+   },
+   "sek_false_alarms": {
+    "rate": 0.1216,
+    "n": 74
+   }
+  },
+  "by_fitzpatrick": {
+   "type_1": {
+    "n": 153,
+    "accuracy_mapped": {
+     "rate": 0.4307,
+     "n": 137
+    },
+    "skin_cancer_flagged": {
+     "rate": 0.9583,
+     "n": 120
+    },
+    "nevus_false_alarms": {
+     "rate": 0.25,
+     "n": 4
+    }
+   },
+   "type_2": {
+    "n": 876,
+    "accuracy_mapped": {
+     "rate": 0.4813,
+     "n": 750
+    },
+    "skin_cancer_flagged": {
+     "rate": 0.9351,
+     "n": 663
+    },
+    "nevus_false_alarms": {
+     "rate": 0.2353,
+     "n": 34
+    }
+   },
+   "type_3": {
+    "n": 392,
+    "accuracy_mapped": {
+     "rate": 0.4323,
+     "n": 347
+    },
+    "skin_cancer_flagged": {
+     "rate": 0.9632,
+     "n": 272
+    },
+    "nevus_false_alarms": {
+     "rate": 0.375,
+     "n": 24
+    }
+   },
+   "type_4": {
+    "n": 62,
+    "accuracy_mapped": {
+     "rate": 0.4237,
+     "n": 59
+    },
+    "skin_cancer_flagged": {
+     "rate": 0.8966,
+     "n": 29
+    },
+    "nevus_false_alarms": {
+     "rate": 0.3333,
+     "n": 12
+    }
+   },
+   "type_5": {
+    "n": 10,
+    "accuracy_mapped": {
+     "rate": 0.25,
+     "n": 8
+    },
+    "skin_cancer_flagged": {
+     "rate": 1.0,
+     "n": 5
+    },
+    "nevus_false_alarms": {
+     "rate": 1.0,
+     "n": 1
+    }
+   },
+   "type_6": {
+    "n": 1,
+    "accuracy_mapped": {
+     "rate": 1.0,
+     "n": 1
+    },
+    "skin_cancer_flagged": {
+     "rate": null,
+     "n": 0
+    },
+    "nevus_false_alarms": {
+     "rate": null,
+     "n": 0
+    }
+   }
+  }
+ }
+}

@@ -59,7 +59,7 @@
     <div class="grid grid--top fill">
       <ol class="steps span-6">
         <li><h3 class="t-card">The scope gate checks the photo</h3><p>Too small or blank photos are sent back.<span class="desk"> A scope gate compares the image with 3,000 training photos and refuses anything unlike them{% if ood %}: in tests it refused every screenshot and diagram{% endif %}.</span></p></li>
-        <li><h3 class="t-card">Three models look eight ways</h3><p>ConvNeXt-V2, EfficientNetV2-S and MaxViT each see the photo eight ways.<span class="desk"> Flipped and turned, in one batch; their answers are averaged.</span></p></li>
+        <li><h3 class="t-card">Three models look eight ways</h3><p>{{ model_names[:-1] | join(', ') }} and {{ model_names[-1] }} each see the photo eight ways.<span class="desk"> Flipped and turned, in one batch; their answers are averaged.</span></p></li>
         <li><h3 class="t-card">A written rule flags the photo</h3><p>See a doctor when a cancer type is the top match or holds 20% of the probability.<span class="desk"> No language model can move it.</span></p></li>
       </ol>
       <div class="span-6 start-7 pipeline-card">
@@ -126,17 +126,22 @@
   <div class="wrap">
     <div class="section-head--split section-head">
       <div>
-        <h2 id="accuracy-h">From 0.60 to 0.81 macro-F1</h2>
+        <h2 id="accuracy-h">From 0.60 to {{ '%.2f' % e.isic2018.macro_f1 if e else '0.81' }} macro-F1</h2>
         <p class="t-lead measure desk">Each step measured on the same {{ '{:,}'.format(e.isic2018.n_images) if e else '1,511' }} ISIC 2018 test images, never used in training.</p>
       </div>
       <a class="link" href="{{ url_for('technical') }}">See every figure</a>
     </div>
-    <div class="progress fill" role="img" aria-label="Macro-F1 on ISIC 2018: EfficientNet-B0 baseline 0.601, ConvNeXt-V2 on HAM10000 0.661, ConvNeXt-V2 with ISIC 2019 0.766, MaxViT 0.786, ensemble of three 0.812">
+    <div class="progress fill" role="img" aria-label="Macro-F1 on ISIC 2018: EfficientNet-B0 baseline 0.601, ConvNeXt-V2 on HAM10000 0.661, ConvNeXt-V2 with ISIC 2019 0.766, MaxViT 0.786, first ensemble of three {{ '%.3f' % card_v2.ensemble.isic2018.macro_f1 if card_v2 else '0.812' }}{% if profile == 'r3' and e %}, larger models at 448 pixels {{ '%.3f' % e.isic2018.macro_f1 }}{% endif %}">
       <div class="progress__row"><span>EfficientNet-B0, HAM10000 only (baseline)</span><i style="--w:60.1%"></i><b>0.601</b></div>
       <div class="progress__row desk"><span>ConvNeXt-V2 tiny, HAM10000 only</span><i style="--w:66.1%"></i><b>0.661</b></div>
       <div class="progress__row"><span>ConvNeXt-V2 tiny, plus 14,885 ISIC 2019 images</span><i style="--w:76.6%"></i><b>0.766</b></div>
       <div class="progress__row desk"><span>MaxViT tiny, same data</span><i style="--w:78.6%"></i><b>0.786</b></div>
+      {% if profile == 'r3' and e and card_v2 %}
+      <div class="progress__row desk"><span>First ensemble of three, 224 px (runs in the browser)</span><i style="--w:{{ '%.1f' % (card_v2.ensemble.isic2018.macro_f1 * 100) }}%"></i><b>{{ '%.3f' % card_v2.ensemble.isic2018.macro_f1 }}</b></div>
+      <div class="progress__row is-on"><span>Larger models at 448 px, ensemble of three</span><i style="--w:{{ '%.1f' % (e.isic2018.macro_f1 * 100) }}%"></i><b>{{ '%.3f' % e.isic2018.macro_f1 }}</b></div>
+      {% else %}
       <div class="progress__row is-on"><span>Ensemble of three, shipped</span><i style="--w:{{ '%.1f' % (e.isic2018.macro_f1 * 100) if e else '81.2' }}%"></i><b>{{ '%.3f' % e.isic2018.macro_f1 if e else '0.812' }}</b></div>
+      {% endif %}
       {% if e %}
       <dl class="figures progress__figs">
         <div><dt>Accuracy, shipped ensemble</dt><dd>{{ '%.1f' % (e.isic2018.accuracy * 100) }}%</dd></div>

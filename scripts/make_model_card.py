@@ -27,6 +27,31 @@ from skinlesion.model import load_checkpoint
 from skinlesion.predict import apply_temperature, model_probs
 from skinlesion.triage import HIGH_RISK_MASS, MALIGNANT_OR_PRECANCEROUS
 
+TRAINING = {
+    "v2": {
+        "data": "HAM10000 (8,011 train images after a lesion-level split) + 14,885 ISIC 2019 images (train only); all HAM10000 and ISIC 2018 test images excluded from the extra data",
+        "input_size": "224 x 224",
+        "optimiser": "AdamW, weight decay 0.01, batch 32, mixed precision",
+        "schedule": "2 epochs head-only warm-up, then full fine-tuning with cosine decay; learning rate 2e-4 to 3e-4 (head), one third of that for the backbone",
+        "loss": "cross-entropy, label smoothing 0.1, square-root inverse-frequency class weights",
+        "augmentation": "random resized crop, horizontal and vertical flips, rotation up to 30 degrees, colour jitter",
+        "model_selection": "best validation macro-F1, early stopping (patience 5 to 6)",
+        "pretraining": "ImageNet-pretrained backbones (ConvNeXt-V2 and EfficientNetV2-S: ImageNet-22k then 1k / 21k then 1k; MaxViT-tiny: ImageNet-1k)",
+    },
+    "r3": {
+        "data": "HAM10000 (8,011 train images after a lesion-level split) + 14,885 ISIC 2019 images (train only); all HAM10000 and ISIC 2018 test images excluded from the extra data",
+        "input_size": "ConvNeXt-V2 tiny 224 x 224 (from the first ensemble); EfficientNetV2-M and EVA-02 Base 448 x 448",
+        "optimiser": "AdamW, weight decay 0.01, mixed precision; EVA-02: batch 16 x 2 gradient accumulation, layer-wise learning-rate decay 0.8",
+        "schedule": "2 epochs head-only warm-up, then full fine-tuning with cosine decay, 15 epochs; learning rate 1.5e-4 (EVA-02) / 2e-4 (EfficientNetV2-M)",
+        "loss": "cross-entropy, label smoothing 0.1, square-root inverse-frequency class weights",
+        "regularisation": "exponential moving average of the weights; stochastic depth 0.1 (EVA-02) / 0.2 (EfficientNetV2-M)",
+        "augmentation": "random resized crop, horizontal and vertical flips, rotation up to 30 degrees, colour jitter",
+        "model_selection": "best validation macro-F1 per model; members chosen by scripts/select_ensemble.py on the HAM10000 validation split (no ISIC 2018 data)",
+        "pretraining": "ConvNeXt-V2 tiny: ImageNet-22k then 1k; EfficientNetV2-M: ImageNet-21k then 1k; EVA-02 Base: masked image modelling, ImageNet-22k fine-tune then 1k",
+        "compute": "round-3 models trained on a rented 2x RTX PRO 4500 (RunPod)",
+    },
+}
+
 KEYS = ("accuracy", "balanced_accuracy", "macro_f1", "melanoma_recall")
 
 
@@ -109,6 +134,8 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("checkpoint", nargs="+")
     ap.add_argument("--out", default=str(ROOT / "webapp/model_card.json"))
+    ap.add_argument("--calibration", default=str(ROOT / "webapp/calibration.json"))
+    ap.add_argument("--profile", choices=["v2", "r3"], default="v2", help="which training description to record")
     a = ap.parse_args()
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -122,10 +149,10 @@ if __name__ == "__main__":
         m, ck = load_checkpoint(ROOT / p, dev)
         models.append((p, m, ck, sum(x.numel() for x in m.parameters()) / 1e6))
 
-    cal_path = ROOT / "webapp/calibration.json"
+    cal_path = Path(a.calibration)
     cal_cfg = json.loads(cal_path.read_text()) if cal_path.exists() else None
     if cal_cfg and set(cal_cfg["members"]) != set(a.checkpoint):
-        sys.exit("calibration.json was fitted for a different set of checkpoints: re-run scripts/fit_calibration.py")
+        sys.exit(f"{cal_path.name} was fitted for a different set of checkpoints: re-run scripts/fit_calibration.py")
     probs = {s: [] for s in sets}
     out_models = []
     for path, m, ck, params in models:
@@ -185,8 +212,11 @@ if __name__ == "__main__":
         tmp = ROOT / "logs/_tmp_eff.log"; tmp.write_text(txt)
         effv2 = epoch_minutes(tmp, "training timm/tf_efficientnetv2"); tmp.unlink()
     maxv = epoch_minutes(q, "training timm/maxvit_tiny") if q.exists() else None
-    for row, t in zip(out_models, (conv, effv2, maxv)):
-        row["training"] = t
+    known = {"models/convnextv2_combined/best.pt": conv, "models/effnetv2s_combined/best.pt": effv2,
+             "models/maxvit_combined/best.pt": maxv}
+    for row in out_models:  # round-3 models: their pod training log, copied to results/round3/logs/
+        r3_log = ROOT / "results/round3/logs" / f"{Path(row['checkpoint']).parent.name}.log"
+        row["training"] = known.get(row["checkpoint"]) or epoch_minutes(r3_log)
 
     card = {
         "generated": datetime.date.today().isoformat(),
@@ -204,16 +234,7 @@ if __name__ == "__main__":
         "ensemble": ens,
         "hardware": hardware(),
         "software": software(),
-        "training": {
-            "data": "HAM10000 (8,011 train images after a lesion-level split) + 14,885 ISIC 2019 images (train only); all HAM10000 and ISIC 2018 test images excluded from the extra data",
-            "input_size": "224 x 224",
-            "optimiser": "AdamW, weight decay 0.01, batch 32, mixed precision",
-            "schedule": "2 epochs head-only warm-up, then full fine-tuning with cosine decay; learning rate 2e-4 to 3e-4 (head), one third of that for the backbone",
-            "loss": "cross-entropy, label smoothing 0.1, square-root inverse-frequency class weights",
-            "augmentation": "random resized crop, horizontal and vertical flips, rotation up to 30 degrees, colour jitter",
-            "model_selection": "best validation macro-F1, early stopping (patience 5 to 6)",
-            "pretraining": "ImageNet-pretrained backbones (ConvNeXt-V2 and EfficientNetV2-S: ImageNet-22k then 1k / 21k then 1k; MaxViT-tiny: ImageNet-1k)",
-        },
+        "training": TRAINING[a.profile],
         "classes": {c: CLASS_NAMES[c] for c in CLASS_CODES},
     }
     Path(a.out).write_text(json.dumps(card, indent=2))

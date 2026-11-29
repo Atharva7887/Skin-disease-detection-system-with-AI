@@ -4,8 +4,10 @@ Protocol: detectors are fitted on training features; the acceptance threshold is
 HAM10000 *validation* scores; results are reported on the independent ISIC 2018 set (in-distribution test) and
 on several out-of-distribution sets generated locally. No threshold is chosen using ISIC 2018 or the OOD sets.
 
-    python scripts/ood_study.py
+    python scripts/ood_study.py                                   # shipped (v2) ensemble -> logs/ood_study.json
+    python scripts/ood_study.py --ckpts A B C --calibration webapp/calibration_r3.json --out logs/ood_study_r3.json
 """
+import argparse
 import glob
 import json
 import sys
@@ -25,8 +27,16 @@ from skinlesion.model import load_checkpoint
 from skinlesion.ood import energy_score, fit_mahalanobis, knn_score, mahalanobis_score, msp_score
 from skinlesion.triage import HIGH_RISK_MASS, LOW_CONFIDENCE, MALIGNANT_OR_PRECANCEROUS
 
-CKPTS = ["models/convnextv2_combined/best.pt", "models/effnetv2s_combined/best.pt", "models/maxvit_combined/best.pt"]
-TEMPERATURE = json.load(open(ROOT / "webapp/calibration.json"))["temperature"]
+_ap = argparse.ArgumentParser()
+_ap.add_argument("--ckpts", nargs="+",
+                 default=["models/convnextv2_combined/best.pt", "models/effnetv2s_combined/best.pt", "models/maxvit_combined/best.pt"])
+_ap.add_argument("--calibration", default="webapp/calibration.json")
+_ap.add_argument("--out", default="logs/ood_study.json")
+ARGS = _ap.parse_args()
+CKPTS = ARGS.ckpts
+# short per-model tags for the result keys ("knn-convnext", ...); the "-all3" keys average all members
+TAGS = [Path(c).parent.name.replace("_combined", "").replace("convnextv2", "convnext").replace("effnetv2s", "effnetv2") for c in CKPTS]
+TEMPERATURE = json.load(open(ROOT / ARGS.calibration))["temperature"]
 dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 rng = np.random.default_rng(0)
 
@@ -143,7 +153,7 @@ def scores(name):
     """dict method -> score array (higher = more OOD) for a set."""
     d = {"max-softmax": msp_score(ensemble_probs(name)),
          "energy": energy_score(np.mean([out[name][m][0] for m in range(len(CKPTS))], axis=0))}
-    for mi, tag in enumerate(("convnext", "effnetv2", "maxvit")):
+    for mi, tag in enumerate(TAGS):
         d[f"mahalanobis-{tag}"] = mahalanobis_score(out[name][mi][1], MAH[mi])
         d[f"knn-{tag}"] = knn_score(out[name][mi][1], out["train"][mi][1])
     return d
@@ -152,7 +162,7 @@ MAH = [fit_mahalanobis(out["train"][mi][1], train_labels) for mi in range(len(CK
 S = {name: scores(name) for name in out}
 # combine the three models' distance scores after standardising each with validation statistics
 for fam in ("mahalanobis", "knn"):
-    keys = [f"{fam}-{t}" for t in ("convnext", "effnetv2", "maxvit")]
+    keys = [f"{fam}-{t}" for t in TAGS]
     mu = {k: S["val"][k].mean() for k in keys}; sd = {k: S["val"][k].std() + 1e-9 for k in keys}
     for name in S:
         S[name][f"{fam}-all3"] = np.mean([(S[name][k] - mu[k]) / sd[k] for k in keys], axis=0)
@@ -175,4 +185,4 @@ print("\nAUROC (ISIC 2018 lesions vs each OOD set; 0.5 = chance, 1.0 = perfect):
 print(f"{'method':20s} " + " ".join(f"{k[:11]:>11s}" for k in OOD_SETS) + "   mean")
 for m in methods:
     a = results[m]["auroc"]; print(f"{m:20s} " + " ".join(f"{a[k]:11.3f}" for k in OOD_SETS) + f"   {np.mean(list(a.values())):.3f}")
-json.dump(results, open(ROOT / "logs/ood_study.json", "w"), indent=2)
+json.dump(results, open(ROOT / ARGS.out, "w"), indent=2)

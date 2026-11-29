@@ -89,7 +89,7 @@ def test_triage_rejects_blank_image():
 
 @pytest.fixture
 def client():
-    return create_app(predict=fake_predict("nv", 0.9)).test_client()
+    return create_app(predict=fake_predict("nv", 0.9), profile="v2").test_client()
 
 
 def test_api_happy_path(client):
@@ -347,9 +347,8 @@ def test_calibration_only_applies_to_the_matching_ensemble(tmp_path, monkeypatch
     import webapp.app as appmod
     f = tmp_path / "cal.json"
     f.write_text(j.dumps({"temperature": 0.5, "members": ["a.pt", "b.pt"]}))
-    monkeypatch.setattr(appmod, "CALIBRATION_FILE", f)
-    assert appmod.load_calibration(["b.pt", "a.pt"])["temperature"] == 0.5
-    assert appmod.load_calibration(["a.pt", "c.pt"]) is None
+    assert appmod.load_calibration(["b.pt", "a.pt"], f)["temperature"] == 0.5
+    assert appmod.load_calibration(["a.pt", "c.pt"], f) is None
 
 
 def test_technical_page_states_that_high_confidence_is_not_safety(client):

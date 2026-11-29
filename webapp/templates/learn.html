@@ -18,7 +18,7 @@
     <div class="flow" role="list" aria-label="Quick photo check, step by step">
       <div class="node" role="listitem"><h3>Your photo</h3><p>JPEG, PNG or WEBP, up to 8 MB. Read in memory and never written to disk.</p></div>
       <div class="node" role="listitem"><h3>Photo checks</h3><ul><li>Big enough and not blank</li><li>Like the training photos at all? If not, it is refused instead of guessed at.</li></ul></div>
-      <div class="node is-key" role="listitem"><h3>Three models</h3><ul><li>ConvNeXt-V2</li><li>EfficientNetV2-S</li><li>MaxViT</li></ul><p>Each sees the photo in 8 orientations; all answers are averaged.</p></div>
+      <div class="node is-key" role="listitem"><h3>Three models</h3><ul>{% for n in model_names %}<li>{{ n }}</li>{% endfor %}</ul><p>Each sees the photo in 8 orientations; all answers are averaged.</p></div>
       <div class="node is-rule" role="listitem"><h3>Risk rule</h3><p>See a doctor when a cancer type is the top match or holds at least 20% of the probability. Written in code; no AI decides it.</p></div>
       <div class="node" role="listitem"><h3>Your result</h3><ul><li>The flag</li><li>Closest lesion types with calibrated percentages</li><li>An optional heatmap of where the model looked</li></ul></div>
     </div>

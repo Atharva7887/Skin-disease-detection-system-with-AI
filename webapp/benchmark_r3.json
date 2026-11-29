@@ -1,0 +1,41 @@
+{
+  "device": "NVIDIA GeForce RTX 5070 Laptop GPU",
+  "latency_ms": {
+    "legacy": {
+      "p50": 967.7,
+      "p95": 1023.7
+    },
+    "batched": {
+      "p50": 771.1,
+      "p95": 827.2
+    },
+    "batched-fp16": {
+      "p50": 461.1,
+      "p95": 568.4
+    },
+    "single-fp16": {
+      "p50": 92.5,
+      "p95": 99.6
+    }
+  },
+  "agreement_vs_legacy": {
+    "batched": {
+      "same_top_class": 1.0,
+      "same_risk_flag": 1.0,
+      "max_prob_diff": 7e-05,
+      "n": 120
+    },
+    "batched-fp16": {
+      "same_top_class": 1.0,
+      "same_risk_flag": 1.0,
+      "max_prob_diff": 0.00091,
+      "n": 120
+    },
+    "single-fp16": {
+      "same_top_class": 0.9917,
+      "same_risk_flag": 0.9667,
+      "max_prob_diff": 0.1477,
+      "n": 120
+    }
+  }
+}

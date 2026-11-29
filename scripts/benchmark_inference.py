@@ -54,9 +54,11 @@ def main():
     ap.add_argument("--n-latency", type=int, default=60)
     ap.add_argument("--n-agree", type=int, default=400)
     ap.add_argument("--cpu", action="store_true")
+    ap.add_argument("--ckpts", nargs="+", default=CKPTS)
+    ap.add_argument("--out", help="default logs/benchmark_<device>.json")
     a = ap.parse_args()
     dev = "cpu" if a.cpu or not torch.cuda.is_available() else "cuda"
-    pred = Predictor([str(ROOT / c) for c in CKPTS], device=dev)
+    pred = Predictor([str(ROOT / c) for c in a.ckpts], device=dev)
     df = load_metadata(ROOT / "data/ISIC2018", "ISIC2018_Task3_Test_GroundTruth.csv").sample(max(a.n_latency, a.n_agree), random_state=0)
     images = [Image.open(p).convert("RGB") for p in df.path]
     modes = ["legacy", "batched", "batched-fp16", "single-fp16"] if dev == "cuda" else ["legacy", "batched", "single-fp16"]
@@ -84,7 +86,7 @@ def main():
                                                "same_risk_flag": round(float(same_flag), 4),
                                                "max_prob_diff": round(max_diff, 5), "n": a.n_agree}
         print(f"{mode:13s} vs legacy: same class {same_top:.2%}, same flag {same_flag:.2%}, max prob diff {max_diff:.5f}", flush=True)
-    out = ROOT / f"logs/benchmark_{dev}.json"
+    out = ROOT / (a.out or f"logs/benchmark_{dev}.json")
     out.write_text(json.dumps(report, indent=2))
     print("wrote", out)
 

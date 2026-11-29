@@ -41,6 +41,9 @@ def main():
     ap.add_argument("checkpoint", nargs="+")
     ap.add_argument("--bank-size", type=int, default=3000)
     ap.add_argument("--accept", type=float, default=95.0, help="percent of validation lesions to accept")
+    ap.add_argument("--out", default="models/ood_knn.npz")
+    ap.add_argument("--eval-out", default="webapp/ood_eval.json")
+    ap.add_argument("--study", default="logs/ood_study.json", help="scripts/ood_study.py output for these checkpoints")
     a = ap.parse_args()
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -68,11 +71,11 @@ def main():
     combine = lambda parts: np.mean([(s - m) / d for s, m, d in zip(parts, mus, sds)], axis=0)  # noqa: E731
     threshold = float(np.percentile(combine(val_parts), a.accept))
     gate = ScopeGate(banks=banks, mus=mus, sds=sds, threshold=threshold, members=a.checkpoint)
-    gate.save(ROOT / "models/ood_knn.npz")
+    gate.save(ROOT / a.out)
 
     isic_scores = combine(isic_parts)
     mel = isic["label"].to_numpy() == CLASS_CODES.index("mel")
-    study = json.load(open(ROOT / "logs/ood_study.json")).get("knn-all3", {})
+    study = json.load(open(ROOT / a.study)).get("knn-all3", {}) if (ROOT / a.study).is_file() else {}
     ev = {
         "method": "kNN distance (k=10, cosine) on the penultimate features of all three models, averaged after "
                   "standardising each with validation statistics",
@@ -86,7 +89,7 @@ def main():
                 "comparing methods on these same sets, so its detection rates are slightly optimistic. No "
                 "everyday phone photos were available.",
     }
-    (ROOT / "webapp/ood_eval.json").write_text(json.dumps(ev, indent=2))
+    (ROOT / a.eval_out).write_text(json.dumps(ev, indent=2))
     print(json.dumps(ev, indent=2))
 
 

@@ -57,6 +57,42 @@ The scope gate also needs rebuilding for the new members.
    Among those, the highest validation accuracy wins. The rule was tightened after an external review, before any ISIC 2018 number was seen.
 4. Only that ensemble and the baseline are then scored once on ISIC 2018.
 
+## Measured: the phone-photo gap (PAD-UFES-20, test only)
+
+`scripts/eval_pad_ufes.py` ran the app's own code (scope gate, ensemble, written flag rule), unchanged, on 2,298
+PAD-UFES-20 smartphone photos (CC BY 4.0). Full output: `results/pad_ufes20.json`.
+
+| PAD-UFES-20 (phone photos) | First ensemble (v2) | Round 3 |
+|---|---|---|
+| Accuracy, 5 mappable classes (gate off) | 39.7% | 43.2% |
+| Balanced accuracy (gate off) | 0.481 | 0.500 |
+| Real lesion photos refused by the scope gate | 79.7% | 87.2% |
+| Melanomas flagged, all photos (52) | 84.6% | 73.1% |
+| Skin cancers flagged (BCC + MEL + SCC, 1,089) | 93.1% | 94.4% |
+| Nevus false alarms (244) | 28.3% | 23.4% |
+| Melanomas flagged among photos the gate accepts | 74% (17 of 23) | 53% (9 of 17) |
+
+What it means:
+* **The models do not work on ordinary phone photos.** Accuracy falls from 87-89% (dermoscopy) to about 40%.
+  Most actinic keratoses and half the basal cell carcinomas are misread.
+* **The scope gate is doing its job.** It refuses 80-87% of these photos instead of guessing. The app's
+  real-world behaviour on a phone photo is therefore mostly "out of scope".
+* **The worrying part is what gets through.** The gate passes pigmented lesions more often (melanomas and nevi
+  look most like dermoscopy), and among accepted photos the flag missed a quarter (v2) to a half (Round 3) of
+  the melanomas. These are small numbers (17-23 melanomas), but the direction is clear.
+* **Round 3 does not help on phones.** It is better on dermoscopy but flags fewer phone-photo melanomas (38 vs 44
+  of 52). It also refuses more photos.
+* **Skin tone cannot be judged here.** Only 11 photos are Fitzpatrick V-VI, so DDI is still needed.
+
+Consequences, in order:
+1. The pages must say plainly that the tool was built and tested for dermoscopy (skin-lens) photos, and quote these
+   numbers for phone photos. Already true: the samples and the "closest match" wording.
+2. The next training round should target clinical / phone photos, not more dermoscopy accuracy. Options:
+   * a phone-photo training set, split by patient, keeping PAD-UFES-20 as the untouched test;
+   * a dermatology foundation model pretrained on clinical photos (PanDerm, Derm Foundation; check licences);
+   * SCC as an eighth class (PAD-UFES-20 has 192).
+3. Any new model is judged on both test sets: ISIC 2018 (dermoscopy) and PAD-UFES-20 (phone).
+
 Bigger models also mean a bigger browser download, so shipping them to the static site may need distillation into a small model.
 
 ## Safety principles that every future version must keep
@@ -75,7 +111,7 @@ Bigger models also mean a bigger browser download, so shipping them to the stati
 
 | # | Item | Why | Cost |
 |---|---|---|---|
-| 0 | **Measure the phone-photo gap next** (after round 3, before distillation or more dermoscopy training). PAD-UFES-20 (smartphone photos, 6 classes including SCC): test-only accuracy, melanoma and malignant flag rates, and the scope gate's false-rejection rate. Then DDI for skin tone and SCIN for the gate's true-rejection rate on non-lesion phone photos | Users upload phone photos, while every number so far is dermoscopy. Dermoscopy models are known to drop on clinical photos and darker skin. The scope-gate banks are dermoscopy-only, so the gate may refuse real phone photos | Low (no training) |
+| 0 | **Measured for PAD-UFES-20 (see above); DDI and SCIN still open.** Originally: measure the phone-photo gap next (after round 3, before distillation or more dermoscopy training). PAD-UFES-20 (smartphone photos, 6 classes including SCC): test-only accuracy, melanoma and malignant flag rates, and the scope gate's false-rejection rate. Then DDI for skin tone and SCIN for the gate's true-rejection rate on non-lesion phone photos | Users upload phone photos, while every number so far is dermoscopy. Dermoscopy models are known to drop on clinical photos and darker skin. The scope-gate banks are dermoscopy-only, so the gate may refuse real phone photos | Low (no training) |
 | 0a | **Deterministic red-flag floor in the assistant**: keyword scan of the raw user messages (bleeding, oozing, crusting, ulcer, not healing, growing, changing, new after 50) that adds red flags whatever the LLM extracted | Today `red_flags.py` reads `PatientIntake`, which the LLM fills in, so a missed extraction silently skips the red-flag rule. A keyword hit can only raise concern, consistent with rule 3 | Low |
 | 1 | **Conversational intake + fusion assistant** | Shipped in `skinlesion/assistant/` (guided check on the server app); safety rules in `SAFETY.md`, tests with fake chains | Done |
 | 1a | **LLM provider factory** (`LLM_PROVIDER` = ollama / nvidia_nim / anthropic, default ollama, offline mode end to end), model benchmark on synthetic transcripts | Planned in the prompt below but **not implemented**: the assistant currently uses the existing Anthropic-only path or the fixed questionnaire | Medium |
