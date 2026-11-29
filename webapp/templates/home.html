@@ -91,7 +91,8 @@
         <li><span class="rows__name">{{ '%.1f' % (100 - e.risk_flag.melanoma_flagged * 100) }}% of melanomas not flagged</span><p>{{ e.risk_flag.n_melanoma }} melanomas in the test set; about 1 in 10 got no flag.</p></li>
         <li><span class="rows__name">{{ '%.0f' % (e.risk_flag.nevus_flagged * 100) }}% of ordinary moles flagged</span><p>The price of catching more cancers: false alarms on {{ e.risk_flag.n_nevus }} moles.</p></li>
         {% endif %}
-        <li><span class="rows__name">Trained on dermoscopy, not phones</span><p>The photos were taken through a skin lens. Phone photos are expected to score worse.</p></li>
+        {% if phone %}<li><span class="rows__name">Right {{ '%.0f' % (phone.accuracy * 100) }}% of the time on phone photos</span><p>Built for photos taken through a skin lens. On {{ '{:,}'.format(phone.n) }} ordinary phone photos it refused {{ '%.0f' % (phone.refused * 100) }}% as out of scope, and gave no flag for {{ phone.mel_accepted_missed }} of the {{ phone.mel_accepted_n }} melanomas it accepted.</p></li>
+        {% else %}<li><span class="rows__name">Trained on dermoscopy, not phones</span><p>The photos were taken through a skin lens. Phone photos are expected to score worse.</p></li>{% endif %}
         <li><span class="rows__name">Skin tones not measured</span><p>The training data leans toward lighter skin; fairness across tones is untested.</p></li>
         {% if ood %}<li><span class="rows__name">{{ '%.0f' % (ood.isic2018_lesions_refused * 100) }}% of real lesion photos refused</span><p>The scope gate turns some valid photos away rather than guess.</p></li>{% endif %}
       </ul>

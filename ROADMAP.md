@@ -88,8 +88,8 @@ What it means:
 * **Skin tone cannot be judged here.** Only 11 photos are Fitzpatrick V-VI, so DDI is still needed.
 
 Consequences, in order:
-1. The pages must say plainly that the tool was built and tested for dermoscopy (skin-lens) photos, and quote these
-   numbers for phone photos. Already true: the samples and the "closest match" wording.
+1. Done: the home, check, learn and technical pages and the performance note say the tool is built for skin-lens
+   photos and quote these numbers, read from `results/pad_ufes20.json` (never typed in).
 2. The next training round should target clinical / phone photos, not more dermoscopy accuracy. Options:
    * a phone-photo training set, split by patient, keeping PAD-UFES-20 as the untouched test;
    * a dermatology foundation model pretrained on clinical photos (PanDerm, Derm Foundation; check licences);
@@ -115,7 +115,7 @@ Bigger models also mean a bigger browser download, so shipping them to the stati
 | # | Item | Why | Cost |
 |---|---|---|---|
 | 0 | **Measured for PAD-UFES-20 (see above); DDI and SCIN still open.** Originally: measure the phone-photo gap next (after round 3, before distillation or more dermoscopy training). PAD-UFES-20 (smartphone photos, 6 classes including SCC): test-only accuracy, melanoma and malignant flag rates, and the scope gate's false-rejection rate. Then DDI for skin tone and SCIN for the gate's true-rejection rate on non-lesion phone photos | Users upload phone photos, while every number so far is dermoscopy. Dermoscopy models are known to drop on clinical photos and darker skin. The scope-gate banks are dermoscopy-only, so the gate may refuse real phone photos | Low (no training) |
-| 0a | **Deterministic red-flag floor in the assistant**: keyword scan of the raw user messages (bleeding, oozing, crusting, ulcer, not healing, growing, changing, new after 50) that adds red flags whatever the LLM extracted | Today `red_flags.py` reads `PatientIntake`, which the LLM fills in, so a missed extraction silently skips the red-flag rule. A keyword hit can only raise concern, consistent with rule 3 | Low |
+| 0a | **Done:** `keyword_red_flags` in `skinlesion/assistant/red_flags.py`, tests in `tests/test_assistant.py`. **Deterministic red-flag floor in the assistant**: keyword scan of the raw user messages (bleeding, oozing, crusting, ulcer, not healing, growing, changing, new after 50) that adds red flags whatever the LLM extracted | Today `red_flags.py` reads `PatientIntake`, which the LLM fills in, so a missed extraction silently skips the red-flag rule. A keyword hit can only raise concern, consistent with rule 3 | Low |
 | 1 | **Conversational intake + fusion assistant** | Shipped in `skinlesion/assistant/` (guided check on the server app); safety rules in `SAFETY.md`, tests with fake chains | Done |
 | 1a | **LLM provider factory** (`LLM_PROVIDER` = ollama / nvidia_nim / anthropic, default ollama, offline mode end to end), model benchmark on synthetic transcripts | Planned in the prompt below but **not implemented**: the assistant currently uses the existing Anthropic-only path or the fixed questionnaire | Medium |
 | 2 | Higher input resolution | 384 px single-model trial: 86.1% vs 85.1% at 224 px (melanoma recall dropped). Bigger models at 384/448 px are the current round 3 above | In progress |

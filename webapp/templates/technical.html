@@ -145,7 +145,8 @@
   <div class="wrap">
     <h2 id="lim-h">Limitations</h2>
     <div class="prose"><ul>
-      <li>Trained on dermoscopy images, not phone photos. Results on phone photos are expected to be worse.</li>
+      {% if phone %}<li>Built and tested for dermoscopy (skin-lens) photos. Measured on {{ '{:,}'.format(phone.n) }} smartphone photos (PAD-UFES-20, test only): {{ '%.0f' % (phone.accuracy * 100) }}% accuracy on the five lesion types it shares with our classes, {{ '%.0f' % (phone.refused * 100) }}% refused by the scope gate, and no flag for {{ phone.mel_accepted_missed }} of the {{ phone.mel_accepted_n }} melanomas the gate accepted. Do not use it on ordinary phone photos.</li>
+      {% else %}<li>Trained on dermoscopy images, not phone photos. Results on phone photos are expected to be worse.</li>{% endif %}
       <li>The training data skews toward lighter skin tones and a few clinics; fairness across skin tones has not been measured.</li>
       <li>Melanoma is the weak spot: the single most likely answer is melanoma for only about two thirds of true melanomas; the risk flag recovers more, at the cost of false alarms.</li>
       <li>Probabilities are model scores, not clinical risk. Predictions are not a diagnosis.</li>

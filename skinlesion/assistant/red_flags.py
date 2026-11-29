@@ -5,7 +5,8 @@ The LLM is never involved in deciding red flags.
 """
 from __future__ import annotations
 
-from typing import Callable
+import re
+from typing import Callable, Iterable
 
 from .state import PatientIntake
 
@@ -77,3 +78,57 @@ def check_red_flags(intake: PatientIntake) -> list[str]:
     Returns an empty list when nothing is flagged.
     """
     return [desc for desc, test in RED_FLAG_RULES if test(intake)]
+
+
+# ---------------------------------------------------------------------------
+# Keyword floor on the user's own words
+# ---------------------------------------------------------------------------
+# The rules above read ``PatientIntake``, which is filled in by an LLM (or by the chips). If the extraction misses
+# "it started bleeding last week", those rules never see it. This floor scans the raw text the user typed and adds a
+# flag on a keyword match, whatever the extraction produced. It can only ADD flags (safety rule 3), so a false match
+# costs a false alarm, never a missed referral.
+#
+# Each entry: (category, flag text, pattern, negatable). The category matches the intake rule that covers the same
+# finding, so a flag the intake rules already raised is not repeated. A negatable match is skipped when a negation
+# ("no", "not", "never", "without", "...n't") appears in the three words before it: "no bleeding", "it hasn't changed".
+_NEGATION = re.compile(r"\b(no|not|never|without|none|nothing|nor|hasnt|hadnt|isnt|wasnt|doesnt|didnt|dont|wont|cant|havent|arent|werent)\b|n't\b", re.I)
+
+KEYWORD_RULES: list[tuple[str, str, re.Pattern, bool]] = [
+    ("bleeding", "Bleeding or oozing mentioned in your own words",
+     re.compile(r"\b(bleed(s|ing)?|bled|blood(y)?|ooz(e|es|ed|ing)|weep(s|ing)?|discharg(e|es|ing))\b", re.I), True),
+    ("growth", "Growth or change mentioned in your own words",
+     re.compile(r"\b(grow(s|ing|n)?|grew|getting (bigger|larger|darker|wider)|chang(e|es|ed|ing)|spread(s|ing)?|enlarg\w*)\b", re.I), True),
+    ("nonhealing", "A sore that is not healing mentioned in your own words",
+     re.compile(r"\b(won'?t|doesn'?t|does not|will not|not|never|hasn'?t|has not)\s+(\w+\s+)?heal\w*|\bnon-?healing\b|\bulcer\w*|\bopen sore\b|\bcrust\w*|\bscab\w*", re.I), False),
+    ("pain", "Pain mentioned in your own words",
+     re.compile(r"\b(pain(ful)?|hurt(s|ing)?|tender|sting(s|ing)?)\b", re.I), True),
+    ("colour_border", "Multiple colours or an irregular border mentioned in your own words",
+     re.compile(r"\b(multi-?colou?r\w*|(several|different|many|two|three) colou?rs|irregular|jagged|uneven (edge|border)s?|blurry (edge|border)s?)\b", re.I), True),
+]
+
+# intake-rule flag text -> keyword category it already covers
+_COVERED_BY_INTAKE = {
+    "Rapid growth or change reported": "growth",
+    "Bleeding or oozing reported": "bleeding",
+    "New pain reported": "pain",
+    "Multiple colours or irregular border described": "colour_border",
+}
+
+
+def _negated(text: str, start: int) -> bool:
+    before = re.findall(r"[\w']+", text[:start])[-3:]
+    return bool(_NEGATION.search(" ".join(before)))
+
+
+def keyword_red_flags(texts: Iterable[str], already: Iterable[str] = ()) -> list[str]:
+    """Flags from keywords in the user's own messages, skipping categories the intake rules already flagged."""
+    covered = {_COVERED_BY_INTAKE[f] for f in already if f in _COVERED_BY_INTAKE}
+    out = []
+    for category, flag, pattern, negatable in KEYWORD_RULES:
+        if category in covered:
+            continue
+        for text in texts:
+            if any(not (negatable and _negated(text, m.start())) for m in pattern.finditer(text)):
+                out.append(flag)
+                break
+    return out

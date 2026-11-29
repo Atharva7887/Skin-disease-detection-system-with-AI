@@ -92,7 +92,7 @@
       <h1 id="tech-h">Accuracy on images it never saw</h1>
       <p class="t-lead">How well the shipped ensemble performs, how its confidence is calibrated, and where it fails.</p>
     </div>
-    <p class="callout" style="margin-top:var(--s-7)">This tool is a research prototype and is NOT a medical device. It cannot diagnose skin cancer. Consult a qualified dermatologist. In testing on 1,511 dermoscopy images, this tool did not flag about 10% of melanomas, and flagged about 14% of ordinary moles. A result that is not flagged is not a reassurance.</p>
+    <p class="callout" style="margin-top:var(--s-7)">This tool is a research prototype and is NOT a medical device. It cannot diagnose skin cancer. Consult a qualified dermatologist. In testing on 1,511 dermoscopy images, this tool did not flag about 10% of melanomas, and flagged about 14% of ordinary moles. A result that is not flagged is not a reassurance. It is built for photos taken through a skin lens (dermoscopy): on 2,298 ordinary phone photos it was right only 40% of the time, refused 80% as out of scope, and gave no flag for 6 of the 23 melanomas it accepted.</p>
   </div>
 </section>
 
@@ -281,7 +281,8 @@
   <div class="wrap">
     <h2 id="lim-h">Limitations</h2>
     <div class="prose"><ul>
-      <li>Trained on dermoscopy images, not phone photos. Results on phone photos are expected to be worse.</li>
+      <li>Built and tested for dermoscopy (skin-lens) photos. Measured on 2,298 smartphone photos (PAD-UFES-20, test only): 40% accuracy on the five lesion types it shares with our classes, 80% refused by the scope gate, and no flag for 6 of the 23 melanomas the gate accepted. Do not use it on ordinary phone photos.</li>
+      
       <li>The training data skews toward lighter skin tones and a few clinics; fairness across skin tones has not been measured.</li>
       <li>Melanoma is the weak spot: the single most likely answer is melanoma for only about two thirds of true melanomas; the risk flag recovers more, at the cost of false alarms.</li>
       <li>Probabilities are model scores, not clinical risk. Predictions are not a diagnosis.</li>

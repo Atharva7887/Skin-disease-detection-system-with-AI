@@ -171,7 +171,8 @@
         <li><span class="rows__name">10.5% of melanomas not flagged</span><p>171 melanomas in the test set; about 1 in 10 got no flag.</p></li>
         <li><span class="rows__name">14% of ordinary moles flagged</span><p>The price of catching more cancers: false alarms on 908 moles.</p></li>
         
-        <li><span class="rows__name">Trained on dermoscopy, not phones</span><p>The photos were taken through a skin lens. Phone photos are expected to score worse.</p></li>
+        <li><span class="rows__name">Right 40% of the time on phone photos</span><p>Built for photos taken through a skin lens. On 2,298 ordinary phone photos it refused 80% as out of scope, and gave no flag for 6 of the 23 melanomas it accepted.</p></li>
+        
         <li><span class="rows__name">Skin tones not measured</span><p>The training data leans toward lighter skin; fairness across tones is untested.</p></li>
         <li><span class="rows__name">7% of real lesion photos refused</span><p>The scope gate turns some valid photos away rather than guess.</p></li>
       </ul>
@@ -211,12 +212,14 @@
       </div>
       <a class="link" href="/technical">See every figure</a>
     </div>
-    <div class="progress fill" role="img" aria-label="Macro-F1 on ISIC 2018: EfficientNet-B0 baseline 0.601, ConvNeXt-V2 on HAM10000 0.661, ConvNeXt-V2 with ISIC 2019 0.766, MaxViT 0.786, ensemble of three 0.812">
+    <div class="progress fill" role="img" aria-label="Macro-F1 on ISIC 2018: EfficientNet-B0 baseline 0.601, ConvNeXt-V2 on HAM10000 0.661, ConvNeXt-V2 with ISIC 2019 0.766, MaxViT 0.786, first ensemble of three 0.812">
       <div class="progress__row"><span>EfficientNet-B0, HAM10000 only (baseline)</span><i style="--w:60.1%"></i><b>0.601</b></div>
       <div class="progress__row desk"><span>ConvNeXt-V2 tiny, HAM10000 only</span><i style="--w:66.1%"></i><b>0.661</b></div>
       <div class="progress__row"><span>ConvNeXt-V2 tiny, plus 14,885 ISIC 2019 images</span><i style="--w:76.6%"></i><b>0.766</b></div>
       <div class="progress__row desk"><span>MaxViT tiny, same data</span><i style="--w:78.6%"></i><b>0.786</b></div>
+      
       <div class="progress__row is-on"><span>Ensemble of three, shipped</span><i style="--w:81.2%"></i><b>0.812</b></div>
+      
       
       <dl class="figures progress__figs">
         <div><dt>Accuracy, shipped ensemble</dt><dd>87.0%</dd></div>

@@ -9,7 +9,7 @@
     <div class="tool-head">
       <div class="doc-head">
         <h1 id="tool-h">Check a photo</h1>
-        <p class="t-lead">A sharp, close, well-lit photo of the spot, filling most of the frame. Not a diagnosis.</p>
+        <p class="t-lead">Built for photos taken through a skin lens (dermoscopy), like the samples.{% if phone %} On ordinary phone photos it is right only about {{ '%.0f' % (phone.accuracy * 100) }}% of the time and refuses most.{% endif %} Not a diagnosis.</p>
       </div>
       {% if not static_site %}
       <nav class="mode-tabs" role="tablist" aria-label="Kind of check">

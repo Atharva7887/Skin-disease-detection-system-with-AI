@@ -88,14 +88,36 @@ def load_card(profile: str = "v2") -> dict | None:
     return load_json(profile_files(profile)["card"])
 
 
-def performance_note(card: dict | None) -> str:
+PHONE_FILE = WEBAPP.parent / "results/pad_ufes20.json"
+
+
+def load_phone(profile: str | None) -> dict | None:
+    """Measured phone-photo results for this ensemble (scripts/eval_pad_ufes.py on PAD-UFES-20), shaped for the pages."""
+    pad = load_json(PHONE_FILE)
+    r = (pad or {}).get(profile or "")
+    if not r:
+        return None
+    acc = r["flags_gate_accepted"]["melanoma_flagged"]
+    return {"n": r["n_images"], "accuracy": r["accuracy_mapped_classes"], "refused": r["scope_gate_refused"]["all"]["rate"],
+            "mel_accepted_n": acc["n"], "mel_accepted_missed": round(acc["n"] * (1 - acc["rate"]))}
+
+
+def phone_sentence(phone: dict | None) -> str:
+    if not phone:
+        return ""
+    return (f" It is built for photos taken through a skin lens (dermoscopy): on {phone['n']:,} ordinary phone photos it "
+            f"was right only {round(phone['accuracy'] * 100)}% of the time, refused {round(phone['refused'] * 100)}% as out of "
+            f"scope, and gave no flag for {phone['mel_accepted_missed']} of the {phone['mel_accepted_n']} melanomas it accepted.")
+
+
+def performance_note(card: dict | None, phone: dict | None = None) -> str:
     """Miss / false-alarm rates quoted in the UI, read from the generated model card (single source of truth)."""
     if not card:
         return PERFORMANCE_NOTE
     r, n = card["ensemble"]["risk_flag"], card["ensemble"]["isic2018"]["n_images"]
     return (f"In testing on {n:,} dermoscopy images, this tool did not flag about {round((1 - r['melanoma_flagged']) * 100)}% "
             f"of melanomas, and flagged about {round(r['nevus_flagged'] * 100)}% of ordinary moles. "
-            "A result that is not flagged is not a reassurance.")
+            "A result that is not flagged is not a reassurance." + phone_sentence(phone))
 
 
 def load_calibration(paths: list[str], path: Path | None = None) -> dict | None:
@@ -163,7 +185,8 @@ def create_app(predict=None, model_path: str | None = None, llm=None,
         return {"ood": load_json(files["ood"]) if files else None, "bench": load_json(files["bench"]) if files else None}
 
     card = profile_card()
-    note = performance_note(card)
+    phone = load_phone(profile)
+    note = performance_note(card, phone)
     llm = llm or get_llm()
     explainer = explainer or make_explainer(llm)
     chat_graph = chat_graph or build_chat_graph(llm)
@@ -193,7 +216,7 @@ def create_app(predict=None, model_path: str | None = None, llm=None,
     def page(template, **ctx):
         return render_template(template, disclaimer=DISCLAIMER, performance_note=note, ready=graph is not None,
                                precautions=PRECAUTIONS, info=CLASS_INFO,
-                               chat_enabled=chat_graph is not None, profile=profile,
+                               chat_enabled=chat_graph is not None, profile=profile, phone=phone,
                                card_v2=load_json(profile_files("v2")["card"]), model_names=model_names(card), **ctx)
 
     @app.get("/")

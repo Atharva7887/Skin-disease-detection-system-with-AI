@@ -186,6 +186,46 @@ def test_red_flag_itching_with_change():
     assert any("itching" in f.lower() for f in flags)
 
 
+# --- keyword floor on the user's own words (catches what the LLM extraction missed) ---
+
+def test_keyword_floor_flags_bleeding_the_extraction_missed():
+    from langchain_core.messages import AIMessage, HumanMessage
+    from skinlesion.assistant.nodes import red_flag_check_node
+    state = {"intake": {}, "messages": [AIMessage(content="Any symptoms?"),
+                                        HumanMessage(content="it started bleeding last week")]}
+    out = red_flag_check_node(state)
+    assert any("bleeding" in f.lower() for f in out["red_flags"])
+    assert out["messages"], "the urgent referral message must be shown"
+
+
+@pytest.mark.parametrize("text,word", [
+    ("it won't heal", "healing"), ("the sore will not heal properly", "healing"), ("it is getting bigger", "growth"),
+    ("there was a recent change in shape", "change"), ("painful when touched", "pain"),
+    ("dark with different colours", "colours"), ("maybe it bled once", "bleeding"),
+])
+def test_keyword_floor_matches(text, word):
+    from skinlesion.assistant.red_flags import keyword_red_flags
+    assert any(word in f.lower() for f in keyword_red_flags([text]))
+
+
+@pytest.mark.parametrize("text", ["no bleeding, it has not changed", "it hasnt changed at all", "it doesnt hurt",
+                                  "None", "Stable", "Not sure", "about 6 weeks", "on my back", "I agree"])
+def test_keyword_floor_ignores_negated_or_neutral_answers(text):
+    from skinlesion.assistant.red_flags import keyword_red_flags
+    assert keyword_red_flags([text]) == []
+
+
+def test_keyword_floor_only_adds_and_does_not_repeat_intake_flags():
+    from langchain_core.messages import HumanMessage
+    from skinlesion.assistant.nodes import red_flag_check_node
+    intake = PatientIntake(symptoms=["bleeding"], evolution="growing")
+    base = check_red_flags(intake)
+    out = red_flag_check_node({"intake": intake.model_dump(), "messages": [HumanMessage(content="it bleeds and is growing, painful too")]})
+    assert set(base) <= set(out["red_flags"])                       # never removes an intake flag
+    assert not any("bleeding" in f.lower() and "own words" in f for f in out["red_flags"])  # covered already
+    assert any(f.startswith("Pain mentioned") for f in out["red_flags"])                    # new finding added
+
+
 def test_red_flag_no_false_positives():
     intake = PatientIntake(
         duration_weeks=52,

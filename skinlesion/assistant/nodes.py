@@ -27,7 +27,7 @@ from .intake_fallback import (
     question_for_field,
 )
 from .prompts import CONSENT_CHIPS, CONSENT_MESSAGE, RED_FLAG_URGENT_MESSAGE, REPORT_LIMITATIONS
-from .red_flags import check_red_flags
+from .red_flags import check_red_flags, keyword_red_flags
 from .state import INTAKE_FIELD_ORDER, AssistantState, PatientIntake, Report, VisionResult
 
 MAX_INTAKE_TURNS = 6
@@ -176,9 +176,12 @@ def intake_node(state: AssistantState) -> dict:
 # ---------------------------------------------------------------------------
 
 def red_flag_check_node(state: AssistantState) -> dict:
-    """Apply deterministic red-flag rules to the intake data."""
+    """Apply deterministic red-flag rules to the intake data, plus a keyword floor on the user's own messages
+    (so a symptom the LLM extraction missed still raises a flag; it can only add flags)."""
     intake = PatientIntake.model_validate(state.get("intake", {}))
     flags = check_red_flags(intake)
+    user_texts = [str(m.content) for m in state.get("messages", []) if isinstance(m, HumanMessage)]
+    flags += keyword_red_flags(user_texts, already=flags)
     messages = []
     if flags:
         flag_text = "\n".join(f"• {f}" for f in flags)
