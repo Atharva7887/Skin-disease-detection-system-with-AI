@@ -77,6 +77,10 @@ python -m webapp.app            # http://127.0.0.1:5000 (default: the 3-model en
 curl -F image=@lesion.jpg http://127.0.0.1:5000/api/predict
 ```
 
+`ENSEMBLE=r3 python -m webapp.app` serves the round-3 ensemble instead (ConvNeXt-V2 tiny + EfficientNetV2-M 448 +
+EVA-02 Base 448; 89.4% on ISIC 2018 vs 87.0%). It is not the default because it flags fewer melanomas on smartphone
+photos (PAD-UFES-20: 38 vs 44 of 52, `results/pad_ufes20.json`); see ROADMAP.md.
+
 Several checkpoints can be ensembled (probabilities averaged) by comma-separating them:
 `MODEL_PATH=models/a/best.pt,models/b/best.pt python -m webapp.app` (also
 `python eval_external.py --checkpoint a.pt b.pt ...`).

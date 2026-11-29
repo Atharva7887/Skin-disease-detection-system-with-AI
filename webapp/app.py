@@ -31,7 +31,9 @@ from skinlesion.triage import build_graph, run_triage
 # models that are loaded. ConvNeXt-V2 tiny goes FIRST in both: the Grad-CAM heatmap is drawn from the first model.
 #   v2: the first ensemble (224 px). The free static site runs it in the browser (ONNX, ~158 MB).
 #   r3: round 3, selected on validation (scripts/select_ensemble.py): ConvNeXt-V2 tiny + EfficientNetV2-M 448
-#       + EVA-02 Base 448. Too large for the browser; served by the Python app.
+#       + EVA-02 Base 448. Too large for the browser; opt-in for the Python app (ENSEMBLE=r3).
+# Default is v2: r3 is better on dermoscopy (ISIC 2018) but flags fewer melanomas on smartphone photos
+# (PAD-UFES-20: 38 vs 44 of 52; results/pad_ufes20.json), which is what most users upload.
 PROFILES = {
     "v2": {"suffix": "", "members": [
         "models/convnextv2_combined/best.pt",
@@ -44,7 +46,7 @@ PROFILES = {
         "models/r3_eva02_b448/best.pt",
     ]},
 }
-DEFAULT_PROFILE = "r3"
+DEFAULT_PROFILE = "v2"
 DEFAULT_MODEL_PATH = ",".join(PROFILES[DEFAULT_PROFILE]["members"])
 WEBAPP = Path(__file__).parent
 
@@ -57,7 +59,7 @@ def profile_files(profile: str) -> dict[str, Path]:
 
 
 def resolve_profile(profile: str | None) -> str:
-    """ENSEMBLE env var or argument; r3 falls back to v2 when its checkpoints are not on disk."""
+    """ENSEMBLE env var or argument (default v2); r3 falls back to v2 when its checkpoints are not on disk."""
     name = profile or os.getenv("ENSEMBLE", DEFAULT_PROFILE)
     if name not in PROFILES:
         raise ValueError(f"unknown ENSEMBLE {name!r}; choose from {sorted(PROFILES)}")
@@ -115,7 +117,7 @@ def create_app(predict=None, model_path: str | None = None, llm=None,
     """``predict`` (callable(image, top_k) -> list[dict]), ``explainer`` and ``chat_graph``
     are injectable for tests. Without them the LLM features use ANTHROPIC_API_KEY if set.
 
-    ``profile`` (or the ENSEMBLE env var) picks the ensemble and its numbers: "r3" (default) or "v2". An explicit
+    ``profile`` (or the ENSEMBLE env var) picks the ensemble and its numbers: "v2" (default) or "r3". An explicit
     ``model_path`` / MODEL_PATH wins; the profile files are then used only if its members match one profile."""
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024

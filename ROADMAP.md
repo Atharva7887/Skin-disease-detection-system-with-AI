@@ -30,6 +30,9 @@ See `README.md` for numbers and how to reproduce them. This file lists what is i
 | r3_eva02_b448 | EVA-02 Base (MIM IN-22k) | 448 px | ~88% | Done, selected |
 | r3_effv2m_448 | EfficientNetV2-M (IN-21k) | 448 px | ~90% | Done, selected |
 
+**Status:** available in the Python app as `ENSEMBLE=r3`. The default stays v2 because of the phone-photo
+results below.
+
 **Result.** Selected on validation: ConvNeXt-V2 tiny (old) + EfficientNetV2-M 448 + EVA-02 Base 448.
 Validation: 90.8% accuracy (vs 89.7% for the shipped ensemble). Tested once on ISIC 2018 (1,512 images). Full output is in `results/round3/ensemble_selection.json`.
 
