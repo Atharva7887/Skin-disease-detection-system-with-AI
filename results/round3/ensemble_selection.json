@@ -1,0 +1,343 @@
+{
+ "rule": "Reads <probs>/<name>.val.npz from scripts/dump_probs.py and scores every subset of members (equal-weight\naverage of TTA probabilities). Pre-registered rule (fixed before any ISIC 2018 number was seen): a subset is\neligible only if, on validation, it is no worse than the shipped ensemble on\n  * melanoma flag rate (the app's HIGH rule: top class mel/bcc/akiec OR their mass >= 0.20),\n  * balanced accuracy (mean per-class recall, so accuracy cannot be bought with nevi at the cost of rare classes),\n  * nevus false-alarm rate (+0.02 slack for the 1-2 image noise of a 1,002-image split);\namong eligible subsets the highest validation accuracy wins. Ties go to fewer members (smaller download). Only then is <name>.isic2018.npz opened,\nfor the chosen subset and for the shipped one (the baseline), and the result is written to --out.",
+ "baseline_members": [
+  "convnextv2_combined",
+  "effnetv2s_combined",
+  "maxvit_combined"
+ ],
+ "validation_baseline": {
+  "accuracy": 0.8972055888223552,
+  "balanced_accuracy": 0.8106562119442682,
+  "macro_f1": 0.8349998744728084,
+  "melanoma_recall": 0.6396396396396397,
+  "melanoma_flagged": 0.8558558558558559,
+  "malignant_flagged": 0.8979591836734694,
+  "nevus_false_alarms": 0.15648286140089418
+ },
+ "chosen": {
+  "members": [
+   "convnextv2_combined",
+   "r3_effv2m_448",
+   "r3_eva02_b448"
+  ],
+  "accuracy": 0.908183632734531,
+  "balanced_accuracy": 0.8319775936871957,
+  "macro_f1": 0.8350929292130423,
+  "melanoma_recall": 0.6306306306306306,
+  "melanoma_flagged": 0.8558558558558559,
+  "malignant_flagged": 0.9132653061224489,
+  "nevus_false_alarms": 0.13561847988077497
+ },
+ "validation_top": [
+  {
+   "members": [
+    "effnetv2s_combined",
+    "r3_cnxv2b_384",
+    "r3_effv2m_448",
+    "r3_eva02_b448"
+   ],
+   "accuracy": 0.9121756487025948,
+   "balanced_accuracy": 0.8120635435623725,
+   "macro_f1": 0.8317276088181603,
+   "melanoma_recall": 0.6576576576576577,
+   "melanoma_flagged": 0.8468468468468469,
+   "malignant_flagged": 0.9132653061224489,
+   "nevus_false_alarms": 0.12816691505216096
+  },
+  {
+   "members": [
+    "maxvit_combined",
+    "r3_effv2m_448",
+    "r3_eva02_b448"
+   ],
+   "accuracy": 0.909181636726547,
+   "balanced_accuracy": 0.8279941127716304,
+   "macro_f1": 0.8326404896726423,
+   "melanoma_recall": 0.6036036036036037,
+   "melanoma_flagged": 0.8468468468468469,
+   "malignant_flagged": 0.9132653061224489,
+   "nevus_false_alarms": 0.11773472429210134
+  },
+  {
+   "members": [
+    "maxvit_combined",
+    "r3_cnxv2b_384",
+    "r3_effv2m_448",
+    "r3_eva02_b448"
+   ],
+   "accuracy": 0.909181636726547,
+   "balanced_accuracy": 0.8166192964787813,
+   "macro_f1": 0.8344309263119468,
+   "melanoma_recall": 0.6396396396396397,
+   "melanoma_flagged": 0.8108108108108109,
+   "malignant_flagged": 0.8877551020408163,
+   "nevus_false_alarms": 0.10432190760059612
+  },
+  {
+   "members": [
+    "convnextv2_combined",
+    "r3_effv2m_448",
+    "r3_eva02_b448"
+   ],
+   "accuracy": 0.908183632734531,
+   "balanced_accuracy": 0.8319775936871957,
+   "macro_f1": 0.8350929292130423,
+   "melanoma_recall": 0.6306306306306306,
+   "melanoma_flagged": 0.8558558558558559,
+   "malignant_flagged": 0.9132653061224489,
+   "nevus_false_alarms": 0.13561847988077497
+  },
+  {
+   "members": [
+    "effnetv2s_combined",
+    "r3_cnxv2b_384",
+    "r3_eva02_b448"
+   ],
+   "accuracy": 0.908183632734531,
+   "balanced_accuracy": 0.8150572669308033,
+   "macro_f1": 0.8352449220084618,
+   "melanoma_recall": 0.6756756756756757,
+   "melanoma_flagged": 0.8468468468468469,
+   "malignant_flagged": 0.9081632653061225,
+   "nevus_false_alarms": 0.12667660208643816
+  },
+  {
+   "members": [
+    "convnextv2_combined",
+    "effnetv2s_combined",
+    "r3_cnxv2b_384",
+    "r3_eva02_b448"
+   ],
+   "accuracy": 0.908183632734531,
+   "balanced_accuracy": 0.8150264234573369,
+   "macro_f1": 0.8309975799398831,
+   "melanoma_recall": 0.6756756756756757,
+   "melanoma_flagged": 0.8648648648648649,
+   "malignant_flagged": 0.9183673469387755,
+   "nevus_false_alarms": 0.13561847988077497
+  },
+  {
+   "members": [
+    "convnextv2_combined",
+    "r3_cnxv2b_384",
+    "r3_eva02_b448"
+   ],
+   "accuracy": 0.907185628742515,
+   "balanced_accuracy": 0.8229050829753407,
+   "macro_f1": 0.8355047793034089,
+   "melanoma_recall": 0.6576576576576577,
+   "melanoma_flagged": 0.8378378378378378,
+   "malignant_flagged": 0.9030612244897959,
+   "nevus_false_alarms": 0.11326378539493294
+  },
+  {
+   "members": [
+    "convnextv2_combined",
+    "maxvit_combined",
+    "r3_effv2m_448",
+    "r3_eva02_b448"
+   ],
+   "accuracy": 0.906187624750499,
+   "balanced_accuracy": 0.8115084495646557,
+   "macro_f1": 0.8291456145088266,
+   "melanoma_recall": 0.6126126126126126,
+   "melanoma_flagged": 0.8378378378378378,
+   "malignant_flagged": 0.9081632653061225,
+   "nevus_false_alarms": 0.12369597615499255
+  },
+  {
+   "members": [
+    "effnetv2s_combined",
+    "r3_cnxv2b_384",
+    "r3_effv2m_448"
+   ],
+   "accuracy": 0.9051896207584831,
+   "balanced_accuracy": 0.794230320811117,
+   "macro_f1": 0.8268290061044938,
+   "melanoma_recall": 0.6666666666666666,
+   "melanoma_flagged": 0.8738738738738738,
+   "malignant_flagged": 0.9285714285714286,
+   "nevus_false_alarms": 0.14754098360655737
+  },
+  {
+   "members": [
+    "effnetv2s_combined",
+    "maxvit_combined",
+    "r3_effv2m_448",
+    "r3_eva02_b448"
+   ],
+   "accuracy": 0.9051896207584831,
+   "balanced_accuracy": 0.8073905839713802,
+   "macro_f1": 0.8255147066537448,
+   "melanoma_recall": 0.6486486486486487,
+   "melanoma_flagged": 0.8738738738738738,
+   "malignant_flagged": 0.9285714285714286,
+   "nevus_false_alarms": 0.14008941877794337
+  },
+  {
+   "members": [
+    "convnextv2_combined",
+    "r3_eva02_b448"
+   ],
+   "accuracy": 0.9041916167664671,
+   "balanced_accuracy": 0.8246087330396464,
+   "macro_f1": 0.8269521925837072,
+   "melanoma_recall": 0.6306306306306306,
+   "melanoma_flagged": 0.8558558558558559,
+   "malignant_flagged": 0.9132653061224489,
+   "nevus_false_alarms": 0.13114754098360656
+  },
+  {
+   "members": [
+    "maxvit_combined",
+    "r3_cnxv2b_384",
+    "r3_eva02_b448"
+   ],
+   "accuracy": 0.9041916167664671,
+   "balanced_accuracy": 0.8283171983406176,
+   "macro_f1": 0.8458321732432775,
+   "melanoma_recall": 0.6486486486486487,
+   "melanoma_flagged": 0.8108108108108109,
+   "malignant_flagged": 0.8877551020408163,
+   "nevus_false_alarms": 0.09090909090909091
+  },
+  {
+   "members": [
+    "r3_cnxv2b_384",
+    "r3_effv2m_448",
+    "r3_eva02_b448"
+   ],
+   "accuracy": 0.9041916167664671,
+   "balanced_accuracy": 0.7945890997413246,
+   "macro_f1": 0.8138053346863764,
+   "melanoma_recall": 0.6486486486486487,
+   "melanoma_flagged": 0.8288288288288288,
+   "malignant_flagged": 0.8979591836734694,
+   "nevus_false_alarms": 0.11177347242921014
+  },
+  {
+   "members": [
+    "convnextv2_combined",
+    "effnetv2s_combined",
+    "r3_effv2m_448",
+    "r3_eva02_b448"
+   ],
+   "accuracy": 0.9041916167664671,
+   "balanced_accuracy": 0.8167177949379354,
+   "macro_f1": 0.828674318257835,
+   "melanoma_recall": 0.6306306306306306,
+   "melanoma_flagged": 0.8828828828828829,
+   "malignant_flagged": 0.9336734693877551,
+   "nevus_false_alarms": 0.16393442622950818
+  },
+  {
+   "members": [
+    "convnextv2_combined",
+    "r3_cnxv2b_384",
+    "r3_effv2m_448",
+    "r3_eva02_b448"
+   ],
+   "accuracy": 0.9041916167664671,
+   "balanced_accuracy": 0.7990722107818128,
+   "macro_f1": 0.8151901909423195,
+   "melanoma_recall": 0.6216216216216216,
+   "melanoma_flagged": 0.8378378378378378,
+   "malignant_flagged": 0.9030612244897959,
+   "nevus_false_alarms": 0.12071535022354694
+  },
+  {
+   "members": [
+    "effnetv2s_combined",
+    "maxvit_combined",
+    "r3_cnxv2b_384",
+    "r3_eva02_b448"
+   ],
+   "accuracy": 0.9041916167664671,
+   "balanced_accuracy": 0.8089514289748482,
+   "macro_f1": 0.8278266499156137,
+   "melanoma_recall": 0.6756756756756757,
+   "melanoma_flagged": 0.8378378378378378,
+   "malignant_flagged": 0.9030612244897959,
+   "nevus_false_alarms": 0.11922503725782414
+  },
+  {
+   "members": [
+    "effnetv2s_combined",
+    "maxvit_combined",
+    "r3_eva02_b448"
+   ],
+   "accuracy": 0.9031936127744511,
+   "balanced_accuracy": 0.8392849560296868,
+   "macro_f1": 0.8394062176778466,
+   "melanoma_recall": 0.6576576576576577,
+   "melanoma_flagged": 0.8648648648648649,
+   "malignant_flagged": 0.923469387755102,
+   "nevus_false_alarms": 0.13561847988077497
+  },
+  {
+   "members": [
+    "convnextv2_combined",
+    "effnetv2s_combined",
+    "maxvit_combined",
+    "r3_eva02_b448"
+   ],
+   "accuracy": 0.9031936127744511,
+   "balanced_accuracy": 0.8365982615397136,
+   "macro_f1": 0.8401830739830461,
+   "melanoma_recall": 0.6486486486486487,
+   "melanoma_flagged": 0.8558558558558559,
+   "malignant_flagged": 0.9132653061224489,
+   "nevus_false_alarms": 0.13859910581222057
+  },
+  {
+   "members": [
+    "convnextv2_combined",
+    "effnetv2s_combined",
+    "r3_cnxv2b_384",
+    "r3_effv2m_448"
+   ],
+   "accuracy": 0.9031936127744511,
+   "balanced_accuracy": 0.7941598256586547,
+   "macro_f1": 0.8289133408453447,
+   "melanoma_recall": 0.6486486486486487,
+   "melanoma_flagged": 0.8288288288288288,
+   "malignant_flagged": 0.9030612244897959,
+   "nevus_false_alarms": 0.14605067064083457
+  },
+  {
+   "members": [
+    "convnextv2_combined",
+    "maxvit_combined",
+    "r3_cnxv2b_384",
+    "r3_eva02_b448"
+   ],
+   "accuracy": 0.9031936127744511,
+   "balanced_accuracy": 0.8288457570658977,
+   "macro_f1": 0.8417005308793623,
+   "melanoma_recall": 0.6126126126126126,
+   "melanoma_flagged": 0.8198198198198198,
+   "malignant_flagged": 0.8928571428571429,
+   "nevus_false_alarms": 0.10581222056631892
+  }
+ ],
+ "isic2018": {
+  "chosen": {
+   "accuracy": 0.8935185185185185,
+   "balanced_accuracy": 0.8323657271107593,
+   "macro_f1": 0.8422987735655967,
+   "melanoma_recall": 0.6783625730994152,
+   "melanoma_flagged": 0.8888888888888888,
+   "malignant_flagged": 0.9381107491856677,
+   "nevus_false_alarms": 0.10451045104510451
+  },
+  "baseline": {
+   "accuracy": 0.8697089947089947,
+   "balanced_accuracy": 0.7995633772815783,
+   "macro_f1": 0.8096841655007019,
+   "melanoma_recall": 0.6491228070175439,
+   "melanoma_flagged": 0.8947368421052632,
+   "malignant_flagged": 0.9381107491856677,
+   "nevus_false_alarms": 0.14411441144114412
+  }
+ }
+}

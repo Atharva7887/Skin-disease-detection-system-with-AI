@@ -14,12 +14,14 @@ TIMM_PREFIX = "timm/"
 
 
 def build_model(name: str = "efficientnet_b0", pretrained: bool = True,
-                num_classes: int = len(CLASS_CODES), dropout: float = 0.3) -> nn.Module:
+                num_classes: int = len(CLASS_CODES), dropout: float = 0.3, drop_path: float = 0.0) -> nn.Module:
     if name.startswith(TIMM_PREFIX):
         import timm
 
+        # drop_path (stochastic depth) is a training-time regulariser only; checkpoints load without it
+        extra = {"drop_path_rate": drop_path} if drop_path > 0 else {}
         return timm.create_model(name[len(TIMM_PREFIX):], pretrained=pretrained,
-                                 num_classes=num_classes, drop_rate=dropout)
+                                 num_classes=num_classes, drop_rate=dropout, **extra)
     if name not in SUPPORTED:
         raise ValueError(f"Unsupported model '{name}'. Choose from {SUPPORTED}")
 

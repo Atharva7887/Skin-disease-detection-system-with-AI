@@ -51,18 +51,25 @@ def parse_args():
     ap.add_argument("--ema", action="store_true", help="Keep an exponential moving average of the weights; "
                                                        "evaluate and save the EMA weights")
     ap.add_argument("--ema-decay", type=float, default=0.999)
+    ap.add_argument("--drop-path", type=float, default=0.0, help="Stochastic depth rate (timm models), e.g. 0.1-0.2 for base-size models")
+    ap.add_argument("--layer-decay", type=float, default=None,
+                    help="Layer-wise LR decay for the fine-tune phase (e.g. 0.75-0.85): earlier layers learn more slowly")
+    ap.add_argument("--accum", type=int, default=1, help="Gradient accumulation steps (effective batch = batch-size x accum)")
+    ap.add_argument("--grad-ckpt", action="store_true", help="Gradient checkpointing: less GPU memory, ~25%% slower")
     ap.add_argument("--metadata", action="store_true", help="Also feed age, sex and body site (MetaFusion model)")
     ap.add_argument("--meta-dropout", type=float, default=0.3,
                     help="Training only: chance of hiding a sample's metadata so the model also works without it")
     return ap.parse_args()
 
 
-def run_epoch(model, loader, criterion, device, optimizer=None, scaler=None, mixup_fn=None, ema=None):
+def run_epoch(model, loader, criterion, device, optimizer=None, scaler=None, mixup_fn=None, ema=None, accum=1):
     training = optimizer is not None
     model.train(training)
     total, n = 0.0, 0
+    if training:
+        optimizer.zero_grad(set_to_none=True)
     with torch.set_grad_enabled(training):
-        for batch in loader:
+        for i, batch in enumerate(loader, 1):
             if len(batch) == 3:
                 x, m, y = batch
                 m = m.to(device, non_blocking=True)
@@ -74,13 +81,14 @@ def run_epoch(model, loader, criterion, device, optimizer=None, scaler=None, mix
             with torch.autocast(device_type=device.type, enabled=device.type == "cuda"):
                 loss = criterion(model(x) if m is None else model(x, m), y)
             if training:
-                optimizer.zero_grad(set_to_none=True)
-                scaler.scale(loss).backward()
-                scaler.step(optimizer)
-                scaler.update()
-                if ema is not None:
-                    ema.step_count = getattr(ema, "step_count", 0) + 1
-                    ema.update(model, step=ema.step_count)
+                scaler.scale(loss / accum).backward()
+                if i % accum == 0 or i == len(loader):
+                    scaler.step(optimizer)
+                    scaler.update()
+                    optimizer.zero_grad(set_to_none=True)
+                    if ema is not None:
+                        ema.step_count = getattr(ema, "step_count", 0) + 1
+                        ema.update(model, step=ema.step_count)
             total += loss.item() * len(x)
             n += len(x)
     return total / n
@@ -110,7 +118,9 @@ def main():
     assert not set(splits["train"]["image_id"]) & (set(splits["val"]["image_id"]) | set(splits["test"]["image_id"])), "image leakage"
 
     model = (build_fusion_model(args.model, pretrained=True) if args.metadata
-             else build_model(args.model, pretrained=True)).to(device)
+             else build_model(args.model, pretrained=True, drop_path=args.drop_path)).to(device)
+    if args.grad_ckpt and hasattr(model, "set_grad_checkpointing"):
+        model.set_grad_checkpointing(True)
     mean, std = normalization_for(model.backbone if args.metadata else model, args.model)
     print(f"normalisation: mean={mean} std={std}")
 
@@ -162,8 +172,12 @@ def main():
         """Optimizer + scheduler for the frozen warm-up (epoch < warmup) or full fine-tune phase."""
         frozen = epoch < args.warmup_epochs
         set_backbone_trainable(model, args.model, not frozen)
-        opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad],
-                                lr=args.lr if frozen else args.lr / 3, weight_decay=1e-2)
+        lr = args.lr if frozen else args.lr / 3
+        if not frozen and args.layer_decay:
+            from timm.optim import create_optimizer_v2
+            opt = create_optimizer_v2(model, opt="adamw", lr=lr, weight_decay=1e-2, layer_decay=args.layer_decay)
+        else:
+            opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=lr, weight_decay=1e-2)
         n = args.warmup_epochs if frozen else args.epochs - args.warmup_epochs
         return opt, torch.optim.lr_scheduler.CosineAnnealingLR(opt, max(n, 1))
 
@@ -188,7 +202,7 @@ def main():
             optimizer, scheduler = start_phase(epoch)
 
         t0 = time.time()
-        train_loss = run_epoch(model, loaders["train"], criterion, device, optimizer, scaler, mixup_fn, ema)
+        train_loss = run_epoch(model, loaders["train"], criterion, device, optimizer, scaler, mixup_fn, ema, args.accum)
         scheduler.step()
         probs, targets = predict_loader(eval_model, loaders["val"], device)
         val = compute_metrics(probs, targets)

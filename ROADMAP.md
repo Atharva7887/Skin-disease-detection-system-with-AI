@@ -1,9 +1,63 @@
 # Roadmap
 
-Status of the repository at the time of writing: a three-model ensemble (ConvNeXt-V2, EfficientNetV2-S,
-MaxViT-tiny) trained on HAM10000 + ISIC 2019, calibrated confidence, Grad-CAM, a rule-based risk flag, a
-LangGraph triage pipeline, an optional LLM explanation / Q&A layer, and a web UI with a "Technical details"
-page. See `README.md` for numbers and how to reproduce them. This file lists what is planned next and why.
+Status (updated 2026-11-29):
+* Shipped models: a three-model ensemble of ConvNeXt-V2, EfficientNetV2-S and MaxViT-tiny at 224 px, trained on HAM10000 + ISIC 2019.
+  On ISIC 2018 it reaches 87.0% accuracy, 0.812 macro-F1 and 0.800 balanced accuracy, and it flags 89.5% of melanomas.
+* Around the models:
+  * calibrated confidence
+  * Grad-CAM
+  * a rule-based risk flag
+  * a kNN scope gate that refuses out-of-scope photos
+  * a LangGraph triage pipeline
+  * a guided screening assistant
+  * an optional LLM explanation / Q&A layer
+* Rebuilt web UI with a progress bar.
+* Free static site on Netlify (https://scaatharva.netlify.app). The models run in the visitor's browser with onnxruntime-web, on the GPU (WebGPU) or the CPU (WASM). Agreement with the Python app was checked on 112 of 112 photos.
+* Docker / Cloud Run setup for the full app.
+
+See `README.md` for numbers and how to reproduce them. This file lists what is in progress, what is planned next, and why.
+
+## In progress: accuracy round 3 (RunPod)
+
+* **Goal:** 90%+ accuracy on ISIC 2018 without lowering the melanoma flag rate (89.5%).
+* **Setup:** bigger models at higher resolution, trained on the same data (ISIC 2018 test images excluded).
+  Runs on 2x RTX PRO 4500 on RunPod. Budget $20-30; about $7 spent so far.
+* **Training recipe:** EMA weights, layer-wise LR decay, stochastic depth and gradient accumulation. The flags were added to `train.py`.
+
+| Run | Model | Input | Best validation accuracy | Status |
+|---|---|---|---|---|
+| r3_cnxv2b_384 | ConvNeXt-V2 Base (IN-22k) | 384 px | ~89% | Done, not selected |
+| r3_eva02_b448 | EVA-02 Base (MIM IN-22k) | 448 px | ~88% | Done, selected |
+| r3_effv2m_448 | EfficientNetV2-M (IN-21k) | 448 px | ~90% | Done, selected |
+
+**Result.** Selected on validation: ConvNeXt-V2 tiny (old) + EfficientNetV2-M 448 + EVA-02 Base 448.
+Validation: 90.8% accuracy (vs 89.7% for the shipped ensemble). Tested once on ISIC 2018 (1,512 images). Full output is in `results/round3/ensemble_selection.json`.
+
+| ISIC 2018 | Shipped ensemble | Round-3 ensemble |
+|---|---|---|
+| Accuracy | 87.0% | **89.4%** |
+| Balanced accuracy | 0.800 | **0.832** |
+| Macro-F1 | 0.810 | **0.842** |
+| Melanomas flagged | 89.5% | 88.9% (one melanoma fewer out of 171) |
+| Nevus false alarms | 14.4% | **10.5%** |
+
+The new ensemble is better on every measure except the melanoma flag rate, which is one image lower. The two
+are tied on validation (85.6%). Before shipping it, decide whether that is acceptable. It must not be "fixed" by
+tuning the flag threshold on ISIC 2018. Models are not yet exported to ONNX, calibrated or wired into the app.
+The scope gate also needs rebuilding for the new members.
+
+**Selection rule, pre-registered in `scripts/select_ensemble.py`:**
+1. `scripts/dump_probs.py` saves 8-view TTA probabilities for old and new models.
+2. Every subset of up to 4 models is scored on the HAM10000 validation split only.
+3. Eligible subsets must be no worse than the shipped ensemble on three validation measures:
+   * melanoma flag rate;
+   * balanced accuracy, because ISIC 2018 is mostly nevi and raw accuracy alone can hide losses on rare classes;
+   * nevus false-alarm rate, with 2 points of slack.
+
+   Among those, the highest validation accuracy wins. The rule was tightened after an external review, before any ISIC 2018 number was seen.
+4. Only that ensemble and the baseline are then scored once on ISIC 2018.
+
+Bigger models also mean a bigger browser download, so shipping them to the static site may need distillation into a small model.
 
 ## Safety principles that every future version must keep
 
@@ -21,16 +75,19 @@ page. See `README.md` for numbers and how to reproduce them. This file lists wha
 
 | # | Item | Why | Cost |
 |---|---|---|---|
-| 1 | **Conversational intake + fusion assistant**: core done | Shipped in `skinlesion/assistant/` with safety rules in `SAFETY.md` and 39 tests (fake chains only; no live LLM run yet) | Done |
+| 0 | **Measure the phone-photo gap next** (after round 3, before distillation or more dermoscopy training). PAD-UFES-20 (smartphone photos, 6 classes including SCC): test-only accuracy, melanoma and malignant flag rates, and the scope gate's false-rejection rate. Then DDI for skin tone and SCIN for the gate's true-rejection rate on non-lesion phone photos | Users upload phone photos, while every number so far is dermoscopy. Dermoscopy models are known to drop on clinical photos and darker skin. The scope-gate banks are dermoscopy-only, so the gate may refuse real phone photos | Low (no training) |
+| 0a | **Deterministic red-flag floor in the assistant**: keyword scan of the raw user messages (bleeding, oozing, crusting, ulcer, not healing, growing, changing, new after 50) that adds red flags whatever the LLM extracted | Today `red_flags.py` reads `PatientIntake`, which the LLM fills in, so a missed extraction silently skips the red-flag rule. A keyword hit can only raise concern, consistent with rule 3 | Low |
+| 1 | **Conversational intake + fusion assistant** | Shipped in `skinlesion/assistant/` (guided check on the server app); safety rules in `SAFETY.md`, tests with fake chains | Done |
 | 1a | **LLM provider factory** (`LLM_PROVIDER` = ollama / nvidia_nim / anthropic, default ollama, offline mode end to end), model benchmark on synthetic transcripts | Planned in the prompt below but **not implemented**: the assistant currently uses the existing Anthropic-only path or the fixed questionnaire | Medium |
-| 2 | Retrain at 288 to 320 px | Likelier accuracy gain than the test-time processing that was tried and rejected | Hours of GPU |
-| 3 | Put colour constancy / hair removal **inside** training | Test-time use hurt (accuracy 89% to 75-87%); inside training it is untested | Hours of GPU |
-| 4 | Age / sex / body-site as model inputs (HAM10000 has them) | Known to help a few points; the app would need to ask for them | Retrain |
+| 2 | Higher input resolution | 384 px single-model trial: 86.1% vs 85.1% at 224 px (melanoma recall dropped). Bigger models at 384/448 px are the current round 3 above | In progress |
+| 2a | Distil the chosen ensemble into one small model for the browser site (target 20-40 MB) | Round-3 models are too large to download in the browser, and 158 MB is already heavy on mobile. A swap invalidates and must rebuild: the scope-gate feature banks and threshold, the temperature calibration, the export agreement check and the WebGPU check. Benchmark 4-view vs 8-view TTA too. If item 0 shows a large phone-photo drop, adapt to clinical photos (and add SCC, item 8) before distilling | Hours of GPU |
+| 3 | Colour constancy / hair removal inside training: **deprioritised** | Test-time use hurt (accuracy 89% to 75-87%), and hair inpainting can erase pigment-network cues. Standard colour augmentation already covers most of it. GPU hours are better spent on items 0, 2a and 8 | Low priority |
+| 4 | Age / sex / body-site as model inputs | Tried (`--metadata`): best single-model macro-F1 (0.774), but most of the gain remained without metadata, and melanoma recall did not improve. Not shipped | Tried |
 | 5 | Evaluate on phone photos (PAD-UFES-20; check its licence first) and on skin-tone diversity data | The app's real input is phone photos; fairness is currently unmeasured | Medium |
-| 5a | **Out-of-scope handling** (an "other / not one of these" class or an out-of-distribution detector) | Clinical photo datasets are full of rashes and conditions outside our 7 classes; today the app labels anything it sees as one of the seven | Medium |
-| 6 | Publish model weights (about 320 MB; ConvNeXt file exceeds GitHub's 100 MB limit) via a GitHub Release or Git LFS | Others cannot run the app without them | Low |
-| 7 | CI (GitHub Actions: pytest), Dockerfile, HawkScan DAST scan (needs `hawk` CLI and `HAWK_API_KEY`) | Reproducibility and security | Low |
-| 8 | Add squamous cell carcinoma as an eighth class (ISIC 2019 has 431 extra images) | Currently dropped because it does not map onto HAM10000's classes | Retrain |
+| 5a | **Out-of-scope handling** | Done: kNN scope gate on the ensemble's features (k=10, cosine) refuses screenshots, noise and flat images before classifying, also in the browser. An "other conditions" class is still open | Done (gate) |
+| 6 | Publish model weights (about 320 MB; ConvNeXt file exceeds GitHub's 100 MB limit) via a GitHub Release or Git LFS | The browser ONNX models (fp16 weights, 158 MB) are in `site/`; the PyTorch checkpoints are still not published | Low |
+| 7 | CI, Docker, HawkScan DAST | CI (`.github/workflows/ci.yml`) and Dockerfiles (`deploy/`) done; HawkScan still needs `HAWK_API_KEY` | Mostly done |
+| 8 | Add squamous cell carcinoma as an eighth class (ISIC 2019 has 431 extra images; PAD-UFES-20 has SCC too) | Currently dropped, so a real SCC is forced into one of the seven classes. Whether it still gets flagged (it likely lands on akiec or bcc, both flagged) is measured in item 0. Fold it in at the next retrain | Retrain |
 | 9 | Voice input (browser Web Speech API first; Vapi only if needed) | Accessibility | Medium |
 
 ## Dataset findings: what to add, what not to
@@ -64,13 +121,13 @@ against the dataset's own page before use. Licences vary and several are non-com
 
 | Dataset | What it is | Use here |
 |---|---|---|
-| PAD-UFES-20 | 2,298 smartphone images, 6 classes, patient features (licence not confirmed) | Test-only first: phone-photo gap |
+| PAD-UFES-20 | 2,298 smartphone images, 6 classes (ACK, BCC, MEL, NEV, SCC, SEK; no df/vasc), patient features; reported CC BY 4.0 on Mendeley Data (confirm on the page) | Test-only first: phone-photo gap (item 0) |
 | DDI (Stanford) | Biopsy-proven images across light, medium and dark skin tones; registration / data-use terms | Test-only: skin-tone fairness |
 | Fitzpatrick 17k | 16,577 clinical images with Fitzpatrick skin-type labels; 100+ conditions; labels reported noisy | Skin-tone analysis; partial class mapping |
 | SCIN (Google) | 10k+ crowdsourced phone images with symptoms and skin-type fields; many non-lesion conditions | Out-of-scope examples; check licence |
 | Derm7pt | About 1,000 cases with paired dermoscopic and clinical photos | Academic terms; small |
 | BCN20000 | Hospital Clinic Barcelona dermoscopy | Mostly already in ISIC 2019 |
-| MIDAS | Paired dermoscopic and clinical images, biopsy-proven | Not verified |
+| MRA-MIDAS (Stanford AIMI) | Paired dermoscopic and multi-distance clinical photos of the same lesions, biopsy-proven; reported Stanford AIMI research-use terms | Best data for measuring the dermoscopy-to-phone gap on identical lesions; check terms |
 
 ### Recommended order
 
@@ -92,9 +149,13 @@ record the result in the model card.
 
 ## Compute and model-hosting decisions
 
-* **RunPod: not needed now.** All current training (three models plus baselines) ran on the local RTX 5070
-  Laptop GPU in about 2.5 GPU-hours. Revisit only if retraining at 288 to 320 px proves too slow locally
-  (untested estimate: a few hours per model). Use rented GPUs with public datasets only, never patient data.
+* **RunPod: used for the training experiments.** The shipped ensemble trained on the local RTX 5070 Laptop GPU
+  in about 2.5 GPU-hours. The experiment rounds (and base-size models at 384-448 px, too slow locally) run on a rented
+  2x RTX PRO 4500 pod ($1.51/hr), stopped as soon as each round ends. Use rented GPUs with public datasets only, never
+  patient data.
+* **Hosting: free and with no billing account.** The static Netlify site runs the models in the visitor's browser.
+  Hugging Face Docker Spaces now need a paid plan, and Cloud Run needs a billing account, so the Cloud Run setup
+  is kept but not deployed.
 * **LLM for the assistant: local and offline by default (Ollama).** Free, private, and consistent with the rule
   that nothing health-related goes to a third party without consent. The GPU has about 8 GB: a 4-bit quantised
   3 to 8 billion parameter instruct model should fit, but an 8B model plus the vision ensemble on the same GPU
